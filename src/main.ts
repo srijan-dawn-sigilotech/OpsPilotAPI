@@ -1,0 +1,49 @@
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import { ValidationPipe } from '@nestjs/common';
+import * as bodyParser from 'body-parser';
+
+const SWAGGER_ENVS = ['local', 'dev', 'staging','prod','production'];
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, {
+    logger: process.env.NODE_ENV != 'production' ? [ 'verbose' ] : ['error', 'warn']
+  });
+
+  const configService = app.get<ConfigService>(ConfigService);
+
+  app.setGlobalPrefix('api');
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+      transformOptions: {
+        enableImplicitConversion: true,
+      },
+    }),
+  );
+  app.use(bodyParser.json({ limit: '10mb' }));
+  app.use(bodyParser.urlencoded({ limit: '10mb', extended: true }));
+
+  if (SWAGGER_ENVS.includes(configService.get<any>('NODE_ENV'))) {
+    const config = new DocumentBuilder()
+      .setTitle('OpsPilot APIs')
+      .setDescription('OpsPilot Back End REST APIs')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('/docs', app, document);
+  }
+
+  app.enableCors({
+    exposedHeaders: ['content-disposition']
+  });
+
+  await app.listen(process.env.PORT);
+}
+bootstrap();
+
