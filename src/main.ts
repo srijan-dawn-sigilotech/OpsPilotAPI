@@ -36,14 +36,17 @@ async function bootstrap() {
       .addBearerAuth()
       .build();
     const document = SwaggerModule.createDocument(app, config);
-    SwaggerModule.setup('/docs', app, document);
+    SwaggerModule.setup('/docs', app, document, {
+      swaggerOptions: {
+        tryItOutEnabled: true,
+      }});
   }
 
   app.enableCors({
     exposedHeaders: ['content-disposition']
   });
 
-  await app.listen(process.env.PORT);
+  await app.listen(Number(process.env.PORT));
+  console.log('Open Swagger at http://localhost:3002/docs');
 }
 bootstrap();
-
