@@ -12,23 +12,23 @@ export class RunbookService {
     private readonly runbookRepo: Repository<Runbook>,
   ) {}
 
-  async create(createDto: CreateRunbookDto, user: User) {
+  async create(createRunbookDto: CreateRunbookDto, user: User) {
     const runbook = this.runbookRepo.create({
-      ...createDto,
-      startDate: new Date(createDto.startDate),
-      estimatedEndDate: new Date(createDto.estimatedEndDate),
-      createdBy: user,
+      ...createRunbookDto,
+      startDate: new Date(createRunbookDto.startDate),
+      estimatedEndDate: new Date(createRunbookDto.estimatedEndDate),
+      createdBy: { userId: user.userId },
     });
 
     return this.runbookRepo.save(runbook);
   }
 
-  async findAllByCommander(userId: number) {
+  async getRunbooksByCommander(userId: number) {
     return this.runbookRepo.find({
-      where: {
-        createdBy: { id: userId },
-      },
-      relations: ['createdBy'],
+      where: { createdBy: { userId: userId }},
+      relations: { createdBy: true },
+      select: { runbookId: true, runbookName: true, startDate: true, estimatedEndDate: true, 
+        createdBy: { userId: true, username: true, }},
     });
   }
 }

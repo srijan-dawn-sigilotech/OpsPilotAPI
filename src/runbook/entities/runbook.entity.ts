@@ -1,10 +1,10 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { User } from '@/users/entities/user.entity';
 
-@Entity('runbook')
+@Entity('runbooks')
 export class Runbook {
     @PrimaryGeneratedColumn()
-    id: number;
+    runbookId: number;
 
     @Column()
     runbookName: string;
@@ -12,10 +12,10 @@ export class Runbook {
     @Column('text')
     description: string;
 
-    @Column({ type: 'timestamp' })
+    @Column({ type: 'date' })
     startDate: Date;
 
-    @Column({ type: 'timestamp' })
+    @Column({ type: 'date' })
     estimatedEndDate: Date;
 
     @ManyToOne(() => User, (user) => user.runbooks, { eager: false })
