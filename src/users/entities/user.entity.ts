@@ -2,27 +2,28 @@ import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, OneToMany } f
 import { Role } from '@/enums/role.enum';
 import { Runbook } from '@/runbook/entities/runbook.entity'
 
-@Entity('user')
+@Entity('users')
 export class User {
     @PrimaryGeneratedColumn()
-    id: number;
+    userId: number;
 
     @Column({ unique: true })
     email: string;
 
-    @Column({ select: false })
+    @Column()
     password: string;
 
     @Column()
-    name: string;
+    username: string;
 
     @Column({
         type: 'enum',
         enum: Role,
-        array: true,
-        default: [Role.VIEWER],
+        // array: true,
+        // default: [Role.VIEWER],
     })
-    roles: Role[];
+    // roles: Role[];
+    role: Role;
 
     @CreateDateColumn()
     createdAt: Date;

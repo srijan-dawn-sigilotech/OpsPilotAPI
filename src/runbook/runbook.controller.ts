@@ -1,5 +1,5 @@
-import { Controller, Post, Get, Body, UseGuards, Request, } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { Controller, Post, Get, Body, UseGuards, Request, Param, ParseIntPipe } from '@nestjs/common';
+import { ApiBearerAuth, ApiParam, ApiOperation } from '@nestjs/swagger';
 import { RunbookService } from './runbook.service';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
@@ -7,22 +7,23 @@ import { RolesGuard } from '@/auth/roles.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { Role } from '@/enums/role.enum';
 
-@Controller('runbook')
+@Controller('runbooks')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.COMMANDER)
 export class RunbookController {
-  constructor(private readonly runbooksService: RunbookService) {}
+  constructor(private readonly runbookService: RunbookService) {}
 
   @Post()
   @ApiOperation({ summary: 'Commader can create a new runbook' })
   create(@Body() createDto: CreateRunbookDto, @Request() req) {
-    return this.runbooksService.create(createDto, req.user);
+    return this.runbookService.create(createDto, req.user);
   }
 
-  @Get('my')
-  @ApiOperation({ summary: 'Fetch runbooks created by the authenticated commander' })
-  getMyRunbooks(@Request() req) {
-    return this.runbooksService.findAllByCommander(req.user.id);
+  @Get(':id')
+  @ApiParam({ name: 'id', type: Number, description: 'Commander ID'})
+  @ApiOperation({ summary: 'Fetch a specific runbook by Commander ID' })
+  getRunbook(@Param('id', ParseIntPipe) id: number) {
+    return this.runbookService.getRunbooksByCommander(id);
   }
 }

@@ -29,8 +29,8 @@ export class AuthService {
     const user = this.userRepo.create({
       email: registerDto.email,
       password: hashed,
-      name: registerDto.name,
-      roles: registerDto.roles, // if not provided → default viewer
+      username: registerDto.username,
+      role: registerDto.role, // if not provided → default viewer
     });
 
     await this.userRepo.save(user);
@@ -38,10 +38,10 @@ export class AuthService {
     return {
       message: 'User Registered Successfully',
       user: {
-        id: user.id,
+        userId: user.userId,
         email: user.email,
-        name: user.name,
-        roles: user.roles,
+        username: user.username,
+        role: user.role,
       },
     };
   }
@@ -61,24 +61,24 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Password');
     }
 
-    const payload = { id: user.id, email: user.email, roles: user.roles };
+    const payload = { userId: user.userId, email: user.email, role: user.role };
     const token = this.jwtService.sign(payload);
 
     return {
       message: 'Login Successful',
       access_token: token,
       user: {
-        id: user.id,
+        userId: user.userId,
         email: user.email,
-        name: user.name,
-        roles: user.roles,
+        username: user.username,
+        role: user.role,
       },
     };
   }
 
   async getAllUsers() {
     return this.userRepo.find({
-      select: ['id', 'email', 'name', 'roles', 'createdAt'],
+      select: ['userId', 'email', 'username', 'role', 'createdAt'],
     });
   }
 }

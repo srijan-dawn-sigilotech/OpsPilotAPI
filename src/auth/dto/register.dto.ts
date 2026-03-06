@@ -10,9 +10,13 @@ export class RegisterDto {
     password: string;
 
     @IsString()
-    name: string;
+    username: string;
 
-    @ApiProperty({ enum: Role, isArray: true, default: [Role.VIEWER] })
-    @IsEnum(Role, { each: true })
-    roles?: Role[];
+    @ApiProperty({ enum: Role, example: Role.COMMANDER })
+    @IsEnum(Role)
+    role: Role;
+
+    // @ApiProperty({ enum: Role, isArray: true, default: [Role.VIEWER] })
+    // @IsEnum(Role, { each: true })
+    // roles?: Role[];
 }
