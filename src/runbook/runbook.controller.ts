@@ -8,7 +8,7 @@ import { Roles } from '@/auth/roles.decorator';
 import { Role } from '@/enums/role.enum';
 import { RunbookStatus } from '@/enums/runbook-status.enum';
 
-@Controller('runbook')
+@Controller('runbooks')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.COMMANDER)
