@@ -1,13 +1,14 @@
-import { Controller, Post, Get, Body, UseGuards, Request, Param, ParseIntPipe } from '@nestjs/common';
-import { ApiBearerAuth, ApiParam, ApiOperation } from '@nestjs/swagger';
+import { Controller, Post, Get, Body, UseGuards, Request, Param, ParseIntPipe, Query, ParseEnumPipe, DefaultValuePipe } from '@nestjs/common';
+import { ApiBearerAuth, ApiParam, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { RunbookService } from './runbook.service';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { RolesGuard } from '@/auth/roles.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { Role } from '@/enums/role.enum';
+import { RunbookStatus } from '@/enums/runbook-status.enum';
 
-@Controller('runbooks')
+@Controller('runbook')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.COMMANDER)
@@ -21,9 +22,17 @@ export class RunbookController {
   }
 
   @Get(':id')
-  @ApiParam({ name: 'id', type: Number, description: 'Commander ID'})
+  @ApiParam({ name: 'id', type: Number, description: 'Commander ID' })
+  @ApiQuery({ name: 'status', required: false, enum: RunbookStatus, 
+    schema: { default: RunbookStatus.DRAFT }, description: 'Filter runbooks by status' })
   @ApiOperation({ summary: 'Fetch a specific runbook by Commander ID' })
-  getRunbook(@Param('id', ParseIntPipe) id: number) {
-    return this.runbookService.getRunbooksByCommander(id);
+  getRunbooksByCommander(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('status', 
+      new DefaultValuePipe(RunbookStatus.DRAFT),
+      new ParseEnumPipe(RunbookStatus), 
+    ) status?: RunbookStatus
+  ) {
+    return this.runbookService.getRunbooksByCommander(id, status);
   }
 }

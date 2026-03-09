@@ -19,6 +19,7 @@ export class User {
     @Column({
         type: 'enum',
         enum: Role,
+        default: Role.COMMANDER,
         // array: true,
         // default: [Role.VIEWER],
     })
