@@ -26,13 +26,13 @@ export class RunbookController {
   @ApiQuery({ name: 'status', required: false, enum: RunbookStatus, 
     schema: { default: RunbookStatus.DRAFT }, description: 'Filter runbooks by status' })
   @ApiOperation({ summary: 'Fetch a specific runbook by Commander ID' })
-  getRunbooksByCommander(
+  getRunbooksByCommanderId(
     @Param('id', ParseIntPipe) id: number,
     @Query('status', 
       new DefaultValuePipe(RunbookStatus.DRAFT),
       new ParseEnumPipe(RunbookStatus), 
     ) status?: RunbookStatus
   ) {
-    return this.runbookService.getRunbooksByCommander(id, status);
+    return this.runbookService.getRunbooksByCommanderId(id, status);
   }
 }
