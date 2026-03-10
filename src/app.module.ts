@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { RunbookModule } from './runbook/runbook.module';
+import { ActivityLogModule } from './activity-log/activity-log.module';
+import { ActivityInterceptor } from './activity-log/activity-log.interceptor';
 
 @Module({
   imports: [
@@ -12,6 +15,7 @@ import { RunbookModule } from './runbook/runbook.module';
       isGlobal: true,
       envFilePath: ['.env'],
     }),
+
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -26,12 +30,17 @@ import { RunbookModule } from './runbook/runbook.module';
         entities: ['dist/**/*.entity.js'],
         migrations: ['dist/migrations/**/*.js'],
         subscribers: ['dist/subscriber/**/*.js'],
-      }),
-    }),
+    })}),
+
     AuthModule,
     RunbookModule,
+    ActivityLogModule,
   ],
+
   controllers: [AppController],
-  providers: [AppService],
-})
+  providers: [AppService, {
+    provide: APP_INTERCEPTOR,
+    useClass: ActivityInterceptor
+  }]})
+  
 export class AppModule {}
