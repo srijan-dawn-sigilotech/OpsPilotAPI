@@ -1,8 +1,9 @@
-export enum Role {
+export enum RoleEnum {
     // AUTHOR = 'author',
-    CO_AUTHOR = 'co-author',
-    COMMANDER = 'commander',
-    OPERATOR = 'operator',
-    VIEWER = 'viewer',
+    // CO_AUTHOR = 'co-author',
+    ADMIN = 'ADMIN',
+    COMMANDER = 'COMMANDER',
+    OPERATOR = 'OPERATOR',
+    VIEWER = 'VIEWER',
     // TEMPLATE_AUTHOR = 'template author',
 }

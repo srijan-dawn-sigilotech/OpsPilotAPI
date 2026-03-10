@@ -6,16 +6,19 @@ import { JwtService } from '@nestjs/jwt';
 import { User } from '@/users/entities/user.entity';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { Role } from '@/roles/entities/role.entity';
 
 @Injectable()
 export class AuthService {
   constructor(
     @InjectRepository(User)
     private userRepo: Repository<User>,
+    @InjectRepository(Role)
+    private roleRepo: Repository<Role>,
     private jwtService: JwtService,
   ) {}
 
-  async register(registerDto: RegisterDto) {
+  async register(registerDto: RegisterDto, companyId: number) {
     const existing = await this.userRepo.findOne({
       where: { email: registerDto.email },
     });
@@ -26,11 +29,20 @@ export class AuthService {
 
     const hashed = await bcrypt.hash(registerDto.password, 10);
 
+    const role = await this.roleRepo.findOne({
+      where: { roleName: registerDto.role },
+    });
+
+    if (!role) {
+      throw new UnauthorizedException('Invalid role');
+    }
+
     const user = this.userRepo.create({
       email: registerDto.email,
       password: hashed,
       username: registerDto.username,
-      role: registerDto.role, // if not provided → default viewer
+      role: role,
+      company: { companyId: companyId },
     });
 
     await this.userRepo.save(user);
@@ -41,7 +53,8 @@ export class AuthService {
         userId: user.userId,
         email: user.email,
         username: user.username,
-        role: user.role,
+        role: user.role.roleId,
+        companyId: user.company.companyId,
       },
     };
   }
@@ -61,7 +74,14 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Password');
     }
 
-    const payload = { userId: user.userId, email: user.email, role: user.role };
+    const payload = {
+      userId: user.userId,
+      email: user.email,
+      username: user.username,
+      role: user.role.roleId,
+      companyId: user.company.companyId,
+    };
+
     const token = this.jwtService.sign(payload);
 
     return {
@@ -71,14 +91,15 @@ export class AuthService {
         userId: user.userId,
         email: user.email,
         username: user.username,
-        role: user.role,
+        role: user.role.roleName,
+        companyId: user.company.companyId,
       },
     };
   }
 
   async getAllUsers() {
     return this.userRepo.find({
-      select: ['userId', 'email', 'username', 'role', 'createdAt'],
+      select: ['userId', 'email', 'username', 'role', 'createdAt', 'company'],
     });
   }
 }

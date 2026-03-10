@@ -1,6 +1,7 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, OneToMany } from 'typeorm';
-import { Role } from '@/enums/role.enum';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, OneToMany, ManyToOne, JoinColumn } from 'typeorm';
+import { Role } from '@/roles/entities/role.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity'
+import { Company } from '@/company/entities/company.entity';
 
 @Entity('users')
 export class User {
@@ -16,14 +17,8 @@ export class User {
     @Column()
     username: string;
 
-    @Column({
-        type: 'enum',
-        enum: Role,
-        default: Role.COMMANDER,
-        // array: true,
-        // default: [Role.VIEWER],
-    })
-    // roles: Role[];
+    @ManyToOne(() => Role, (role) => role.users, { eager: true })
+    @JoinColumn({ name: 'roleId' })
     role: Role;
 
     @CreateDateColumn()
@@ -31,4 +26,8 @@ export class User {
 
     @OneToMany(() => Runbook, (runbook) => runbook.createdBy)
     runbooks: Runbook[];
+
+    @ManyToOne(() => Company, (company) => company.users, { eager: true })
+    @JoinColumn({ name: 'companyId' })
+    company: Company;
 }

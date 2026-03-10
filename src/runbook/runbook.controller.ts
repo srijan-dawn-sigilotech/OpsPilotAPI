@@ -5,13 +5,13 @@ import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { RolesGuard } from '@/auth/roles.guard';
 import { Roles } from '@/auth/roles.decorator';
-import { Role } from '@/enums/role.enum';
+import { RoleEnum } from '@/enums/role.enum';
 import { RunbookStatus } from '@/enums/runbook-status.enum';
 
 @Controller('runbook')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.COMMANDER)
+@Roles(RoleEnum.COMMANDER)
 export class RunbookController {
   constructor(private readonly runbookService: RunbookService) {}
 
@@ -26,13 +26,13 @@ export class RunbookController {
   @ApiQuery({ name: 'status', required: false, enum: RunbookStatus, 
     schema: { default: RunbookStatus.DRAFT }, description: 'Filter runbooks by status' })
   @ApiOperation({ summary: 'Fetch a specific runbook by Commander ID' })
-  getRunbooksByCommander(
+  getRunbooksByCommanderId(
     @Param('id', ParseIntPipe) id: number,
     @Query('status', 
       new DefaultValuePipe(RunbookStatus.DRAFT),
       new ParseEnumPipe(RunbookStatus), 
     ) status?: RunbookStatus
   ) {
-    return this.runbookService.getRunbooksByCommander(id, status);
+    return this.runbookService.getRunbooksByCommanderId(id, status);
   }
 }
