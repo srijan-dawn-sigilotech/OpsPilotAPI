@@ -24,7 +24,7 @@ export class RunbookService {
     return this.runbookRepo.save(runbook);
   }
 
-  async getRunbooksByCommander(userId: number, status?: RunbookStatus) {
+  async getRunbooksByCommanderId(userId: number, status?: RunbookStatus) {
     const where: any = { createdBy: { userId }};
     if (status) { where.status = status; }
     return this.runbookRepo.find({
