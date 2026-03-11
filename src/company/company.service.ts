@@ -2,17 +2,22 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { CompanyRegisterDto } from './dto/companyRegister.dto';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
-import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Company } from './entities/company.entity';
-import { CompanyLoginDto } from './dto/companyLogin.dto';
+import { User } from '@/users/entities/user.entity';
+import { Role } from '@/roles/entities/role.entity';
 
 @Injectable()
 export class CompanyService {
   constructor(
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
-    private jwtService: JwtService,
+
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+
+    @InjectRepository(Role)
+    private readonly roleRepo: Repository<Role>,
   ) {}
 
   async createCompany(companyRegisterDto: CompanyRegisterDto) {
@@ -43,39 +48,26 @@ export class CompanyService {
 
     await this.companyRepo.save(company);
 
-    return {
-      message: 'Company Registered Successfully',
-      company: {
-        companyId: company.companyId,
-        companyName: company.companyName,
-        adminEmail: company.adminEmail,
-        description: company.description,
-        createdAt: company.createdAt,
-      },
-    };
-  }
-
-  async adminLogin(companyLoginDto: CompanyLoginDto) {
-    const company = await this.companyRepo.findOne({
-      where: { adminEmail: companyLoginDto.adminEmail },
+    const adminRole = await this.roleRepo.findOne({
+      where: { roleName: 'ADMIN' },
     });
 
-    if (!company) {
-      throw new ConflictException('Invalid Email or Password');
+    if (!adminRole) {
+      throw new ConflictException('Admin Role Not Found');
     }
 
-    const isMatch = await bcrypt.compare(companyLoginDto.adminPassword, company.adminPassword);
+    const adminUser = this.userRepo.create({
+      email: company.adminEmail,
+      password: hashed,
+      username: company.companyName,
+      role: adminRole,
+      company: company,
+    });
 
-    if (!isMatch) {
-      throw new ConflictException('Invalid Email or Password');
-    }
-
-    const payload = { companyId: company.companyId, email: company.adminEmail, role: 'ADMIN' };
-    const token = this.jwtService.sign(payload);
+    await this.userRepo.save(adminUser);
 
     return {
-      message: 'Admin Login Successful',
-      access_token: token,
+      message: 'Company Registered Successfully',
       company: {
         companyId: company.companyId,
         companyName: company.companyName,
