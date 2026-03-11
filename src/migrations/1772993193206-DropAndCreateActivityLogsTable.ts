@@ -5,7 +5,7 @@ export class New1772993193206 implements MigrationInterface {
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
-            CREATE TABLE "activity_logs" (
+            CREATE TABLE IF NOT EXISTS "activity_logs" (
                 "activityLogId" SERIAL NOT NULL,
                 "module" "public"."activity_logs_module_enum" NOT NULL,
                 "entityId" integer NOT NULL,

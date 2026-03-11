@@ -13,7 +13,7 @@ export class New1773140572699 implements MigrationInterface {
             )
         `);
         await queryRunner.query(`
-            CREATE TABLE "activity_logs" (
+            CREATE TABLE IF NOT EXISTS "activity_logs" (
                 "activityLogId" SERIAL NOT NULL,
                 "module" "public"."activity_logs_module_enum" NOT NULL,
                 "entityId" integer NOT NULL,

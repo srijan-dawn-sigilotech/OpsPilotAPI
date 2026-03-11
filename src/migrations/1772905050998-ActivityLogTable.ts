@@ -41,7 +41,7 @@ export class New1772905050998 implements MigrationInterface {
         `);
         await queryRunner.query(`
             CREATE TABLE "activity_logs" (
-                "logId" uuid NOT NULL DEFAULT uuid_generate_v4(),
+                "logId" SERIAL NOT NULL,
                 "module" "public"."activity_logs_module_enum" NOT NULL,
                 "entityId" integer NOT NULL,
                 "action" "public"."activity_logs_action_enum" NOT NULL,
