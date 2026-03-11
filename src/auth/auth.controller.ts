@@ -7,10 +7,17 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
 import { Roles } from './roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
+import { CompanyRegisterDto } from './dto/companyRegister.dto';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Post('create-company')
+  @ApiOperation({ summary: 'Company Registration' })
+  createCompany(@Body() companyRegisterDto: CompanyRegisterDto) {
+    return this.authService.createCompany(companyRegisterDto)
+  }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
