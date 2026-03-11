@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { RunbookModule } from './runbook/runbook.module';
 import { ActivityLogModule } from './activity-log/activity-log.module';
 import { ActivityInterceptor } from './activity-log/activity-log.interceptor';
+import { CompanyModule } from './company/company.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { ActivityInterceptor } from './activity-log/activity-log.interceptor';
     AuthModule,
     RunbookModule,
     ActivityLogModule,
+    CompanyModule,
   ],
 
   controllers: [AppController],

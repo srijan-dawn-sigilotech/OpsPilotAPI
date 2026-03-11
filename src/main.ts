@@ -39,6 +39,7 @@ async function bootstrap() {
     SwaggerModule.setup('/docs', app, document, {
       swaggerOptions: {
         tryItOutEnabled: true,
+        deepLinking: false,
       }});
   }
 

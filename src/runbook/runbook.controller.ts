@@ -5,13 +5,13 @@ import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { RolesGuard } from '@/auth/roles.guard';
 import { Roles } from '@/auth/roles.decorator';
-import { Role } from '@/enums/role.enum';
+import { RoleEnum } from '@/enums/role.enum';
 import { RunbookStatus } from '@/enums/runbook-status.enum';
 
 @Controller('runbooks')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.COMMANDER)
+@Roles(RoleEnum.COMMANDER)
 export class RunbookController {
   constructor(private readonly runbookService: RunbookService) {}
 
