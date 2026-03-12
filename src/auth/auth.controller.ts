@@ -36,10 +36,18 @@ export class AuthController {
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RoleEnum.COMMANDER)
+  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER)
   @Get('users')
   @ApiOperation({ summary: 'Get all users (Commander Only)' })
   getAllUsers() {
     return this.authService.getAllUsers();
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me')
+  @ApiOperation({ summary: 'Info About Current User' })
+  aboutMe(@Req() req) {
+    return this.authService.aboutMe(req.user);
   }
 }
