@@ -139,12 +139,20 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Password');
     }
 
+    const company = {
+      companyId: user.company.companyId,
+      companyName: user.company.companyName,
+      adminEmail: user.company.adminEmail,
+      description: user.company.description,
+    };
+
     const payload = {
       userId: user.userId,
       email: user.email,
       username: user.username,
       role: user.role.roleName,
-      companyId: user.company.companyId,
+      createdAt: user.createdAt,
+      company,
     };
 
     const token = this.jwtService.sign(payload);
@@ -152,19 +160,29 @@ export class AuthService {
     return {
       message: 'Login Successful',
       access_token: token,
-      user: {
-        userId: user.userId,
-        email: user.email,
-        username: user.username,
-        role: user.role.roleName,
-        companyId: user.company.companyId,
-      },
     };
   }
 
   async getAllUsers() {
-    return this.userRepo.find({
-      select: ['userId', 'email', 'username', 'role', 'createdAt', 'company'],
-    });
+    return this.userRepo.createQueryBuilder('user')
+      // leftJoin avoids loading all columns, unlike leftJoinAndSelect
+      .leftJoin('user.role', 'role') 
+      .leftJoin('user.company', 'company')
+      .select([
+        'user.userId', 
+        'user.email', 
+        'user.username', 
+        'user.createdAt',
+        'role.roleName',     // Only roleName
+        'company.companyId'  // Only companyId
+      ])
+      .getMany();
+  }   // USE createQueryBuilder('...') FOR TABLE JOINS & SPECIFIC SELECT
+
+  async aboutMe(user: any) {
+    return {
+      message: 'Current User Info',
+      user
+    }
   }
 }
