@@ -7,7 +7,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { RolesGuard } from './roles.guard';
 import { Roles } from './roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
-import { CompanyRegisterDto } from './dto/companyRegister.dto';
+import { CompanyRegisterDto } from './dto/company-register.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -25,7 +25,7 @@ export class AuthController {
   @Post('register')
   @ApiOperation({ summary: 'Register a new user' })
   register(@Body() registerDto: RegisterDto, @Req() req) {
-    return this.authService.register(registerDto, req.user.companyId);
+    return this.authService.register(registerDto, req.user.company.companyId);
   }
 
   @Post('login')
