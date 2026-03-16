@@ -14,9 +14,6 @@ import { PasswordService } from '@/password/password.service';
 @Injectable()
 export class AuthService {
   constructor(
-    @InjectRepository(Company)
-    private companyRepo: Repository<Company>,
-
     @InjectRepository(User)
     private userRepo: Repository<User>,
 

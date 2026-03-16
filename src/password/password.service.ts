@@ -52,8 +52,7 @@ export class PasswordService {
       mailTo: user.email,
       tempPassword: tempPassword,
       username: user.username,
-      companyName: user.company.companyName,
-      resetLink: 'http://localhost:3000/reset-link'
+      companyName: user.company.companyName
     };
 
     await this.mailService.sendTempPasswordMail(payload);

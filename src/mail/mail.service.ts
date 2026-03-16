@@ -25,8 +25,10 @@ export class MailService {
             context: {
                 username: sendTempPasswordMail.username,
                 companyName: sendTempPasswordMail.companyName,
+                mailTo: sendTempPasswordMail.mailTo,
                 tempPassword: sendTempPasswordMail.tempPassword,
-                resetLink: sendTempPasswordMail.resetLink,
+                loginUrl: 'http://localhost:3000',
+                supportUrl: 'http://localhost:3000/support'
             },
         });
     };
