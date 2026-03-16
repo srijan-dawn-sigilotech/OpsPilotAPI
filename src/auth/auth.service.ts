@@ -146,14 +146,6 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Password');
     };
 
-    if (user.isTempPass === true) {
-      return {
-        message: 'Temporary Password Used. Reset Password Required.',
-        resetRequired: true,
-        userId: user.userId,
-      };
-    }
-
     const company = {
       companyId: user.company.companyId,
       companyName: user.company.companyName,
@@ -171,6 +163,15 @@ export class AuthService {
     };
 
     const token = this.jwtService.sign(payload);
+
+    if (user.isTempPass === true) {
+      return {
+        message: 'Temporary Password Used. Reset Password Required.',
+        resetRequired: true,
+        userId: user.userId,
+        access_token: token,
+      };
+    }
 
     return {
       message: 'Login Successful',

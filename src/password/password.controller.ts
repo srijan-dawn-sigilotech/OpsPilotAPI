@@ -1,7 +1,8 @@
-import { Controller, Post, Param, Body } from '@nestjs/common';
+import { Controller, Req, Post, Param, Body, UseGuards } from '@nestjs/common';
 import { PasswordService } from './password.service';
 import { ResetPasswordDto } from './dto/reset-password.dto';
-import { ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 
 @Controller('password')
 export class PasswordController {
@@ -13,10 +14,12 @@ export class PasswordController {
     return this.passwordService.generateTemporaryPassword(id);
   }
 
-  @Post('reset-password/:id')
+  @ApiBearerAuth()
+  @Post('reset-password')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Reset Password' })
-  resetPassword(@Param('id') id: number,
-    @Body() resetPasswordDto: ResetPasswordDto) {
-    return this.passwordService.resetPassword(id, resetPasswordDto);
+  resetPassword(@Req() req: any, @Body() resetPasswordDto: ResetPasswordDto) {
+    const userId = req.user.userId;
+    return this.passwordService.resetPassword(userId, resetPasswordDto);
   }
 }

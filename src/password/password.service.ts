@@ -62,42 +62,35 @@ export class PasswordService {
       payload
     };
   }
+async resetPassword(
+  userId: number,
+  resetPasswordDto: ResetPasswordDto,
+) {
+  const { oldPassword, newPassword, retypePassword } = resetPasswordDto;
 
-  async resetPassword(
-    userId: number,
-    resetPasswordDto: ResetPasswordDto,
-  ) {
+  // 1. Find user by ID from token
+  const user = await this.userRepo.findOne({ where: { userId } });
 
-    const { oldPassword, newPassword, retypePassword } = resetPasswordDto;
-
-    const user = await this.userRepo.findOne({
-      where: { userId },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    const isMatch = await bcrypt.compare(oldPassword, user.password);
-
-    if (!isMatch) {
-      throw new UnauthorizedException('Old password incorrect');
-    }
-
-    if (newPassword !== retypePassword) {
-      throw new BadRequestException('Passwords do not match');
-    }
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-
-    user.password = hashedPassword;
-    user.isTempPass = false;
-
-    await this.userRepo.save(user);
-
-    return {
-      message: 'Password reset successful',
-    };
+  if (!user) {
+    throw new NotFoundException('User not found');
   }
 
+  // 2. Security Check: Compare the old (temporary) password
+  const isMatch = await bcrypt.compare(oldPassword, user.password);
+  if (!isMatch) {
+    throw new UnauthorizedException('Temporary password incorrect');
+  }
+
+  if (newPassword !== retypePassword) {
+    throw new BadRequestException('Passwords do not match');
+  }
+
+  // 3. Update and save
+  user.password = await bcrypt.hash(newPassword, 10);
+  user.isTempPass = false;
+
+  await this.userRepo.save(user);
+
+  return { message: 'Password reset successful' };
+}
 }
