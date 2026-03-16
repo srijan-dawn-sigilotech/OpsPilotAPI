@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -8,7 +8,8 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
-import { CompanyRegisterDto } from './dto/companyRegister.dto';
+import { CompanyRegisterDto } from './dto/company-register.dto';
+import { PasswordService } from '@/password/password.service';
 
 @Injectable()
 export class AuthService {
@@ -22,6 +23,10 @@ export class AuthService {
     @InjectRepository(Role)
     private roleRepo: Repository<Role>,
 
+    @InjectRepository(Company)
+    private companyRepo: Repository<Company>,
+
+    private passwordService: PasswordService,
     private jwtService: JwtService,
   ) {}
 
@@ -64,6 +69,7 @@ export class AuthService {
     const adminUser = this.userRepo.create({
       email: company.adminEmail,
       password: hashed,
+      isTempPass: false,
       username: company.companyName,
       role: adminRole,
       company: company,
@@ -92,8 +98,6 @@ export class AuthService {
       throw new ConflictException('Email Already Exists');
     }
 
-    const hashed = await bcrypt.hash(registerDto.password, 10);
-
     const role = await this.roleRepo.findOne({
       where: { roleName: registerDto.role },
     });
@@ -102,15 +106,22 @@ export class AuthService {
       throw new UnauthorizedException('Invalid role');
     }
 
+    const company = await this.companyRepo.findOneBy({ companyId })
+
+    if (!company) {
+      throw new NotFoundException(`Company with ID ${companyId} not found`);
+    }
+
     const user = this.userRepo.create({
       email: registerDto.email,
-      password: hashed,
+      password: 'null_password',
       username: registerDto.username,
       role: role,
-      company: { companyId: companyId },
+      company: company,
     });
 
     await this.userRepo.save(user);
+    await this.passwordService.generateTemporaryPassword(user.userId);
 
     return {
       message: 'User Registered Successfully',
@@ -134,9 +145,16 @@ export class AuthService {
     }
 
     const isMatch = await bcrypt.compare(loginDto.password, user.password);
-
     if (!isMatch) {
       throw new UnauthorizedException('Invalid Password');
+    };
+
+    if (user.isTempPass === true) {
+      return {
+        message: 'Temporary Password Used. Reset Password Required.',
+        resetRequired: true,
+        userId: user.userId,
+      };
     }
 
     const company = {
