@@ -12,7 +12,4 @@ export class SendTempPasswordMailDto {
 
     @IsString()
     tempPassword: string;
-
-    @IsString()
-    resetLink: string;
 }
