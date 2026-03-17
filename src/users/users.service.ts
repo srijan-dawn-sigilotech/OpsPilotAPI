@@ -10,7 +10,7 @@ export class UsersService {
     private userRepo: Repository<User>
   ) {}
     
-  async getAllUsersWithThisCompanyId(id: number) {
+  async getUsersByCompanyId(id: number) {
     return await this.userRepo.createQueryBuilder('user')
       .leftJoin('user.role', 'role')
       .leftJoin('user.company', 'company')

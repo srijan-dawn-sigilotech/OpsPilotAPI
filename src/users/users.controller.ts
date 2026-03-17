@@ -13,11 +13,11 @@ export class UsersController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(RoleEnum.ADMIN)
-  @Get('getAllUsers/:id')
+  @Get('getUsersByCompanyId/:id')
   @ApiParam({ name: 'id', type: Number, description: 'Company ID' })
   @ApiOperation({ summary: 'Fetch all users Belonging to this Company ID (Admin Only)' })
-  getAllUsersWithThisCompanyId(
+  getUsersByCompanyId(
     @Param('id', ParseIntPipe) id: number) {
-    return this.usersService.getAllUsersWithThisCompanyId(id);
+    return this.usersService.getUsersByCompanyId(id);
   }
 }
