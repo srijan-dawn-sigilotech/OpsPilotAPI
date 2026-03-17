@@ -10,6 +10,7 @@ import { ActivityLogModule } from './activity-log/activity-log.module';
 import { ActivityInterceptor } from './activity-log/activity-log.interceptor';
 import { MailModule } from './mail/mail.module';
 import { PasswordModule } from './password/password.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { PasswordModule } from './password/password.module';
     ActivityLogModule,
     MailModule,
     PasswordModule,
+    UsersModule,
   ],
 
   controllers: [AppController],
