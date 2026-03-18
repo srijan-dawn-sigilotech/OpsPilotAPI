@@ -21,6 +21,7 @@ export class UsersService {
       .addSelect('role.roleName', 'roleName')
       .addSelect('company.companyName', 'companyName')
       .where('company.companyId = :id', { id })
+      .andWhere('role.roleName != :roleName', { roleName: 'ADMIN' })
       .getRawMany();
   }
 }
