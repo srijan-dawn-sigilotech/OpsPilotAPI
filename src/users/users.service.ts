@@ -9,7 +9,7 @@ export class UsersService {
     @InjectRepository(User)
     private userRepo: Repository<User>
   ) {}
-
+    
   async getUsersByCompanyId(id: number) {
     return await this.userRepo.createQueryBuilder('user')
       .leftJoin('user.role', 'role')

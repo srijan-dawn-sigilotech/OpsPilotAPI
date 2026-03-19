@@ -179,6 +179,22 @@ export class AuthService {
     };
   }
 
+  async getAllUsers() {
+    return this.userRepo.createQueryBuilder('user')
+      // leftJoin avoids loading all columns, unlike leftJoinAndSelect
+      .leftJoin('user.role', 'role') 
+      .leftJoin('user.company', 'company')
+      .select([
+        'user.userId', 
+        'user.email', 
+        'user.username', 
+        'user.createdAt',
+        'role.roleName',     // Only roleName
+        'company.companyId'  // Only companyId
+      ])
+      .getMany();
+  }   // USE createQueryBuilder('...') FOR TABLE JOINS & SPECIFIC SELECT
+
   async aboutMe(user: any) {
     return {
       message: 'Current User Info',
