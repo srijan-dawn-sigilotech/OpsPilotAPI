@@ -11,7 +11,7 @@ import { RunbookStatus } from '@/enums/runbook-status.enum';
 @Controller('runbooks')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(RoleEnum.COMMANDER)
+@Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER)
 export class RunbookController {
   constructor(private readonly runbookService: RunbookService) {}
 
