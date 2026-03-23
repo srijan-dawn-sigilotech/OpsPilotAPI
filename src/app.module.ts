@@ -11,6 +11,7 @@ import { ActivityInterceptor } from './activity-log/activity-log.interceptor';
 import { MailModule } from './mail/mail.module';
 import { PasswordModule } from './password/password.module';
 import { UsersModule } from './users/users.module';
+import { StageModule } from './stage/stage.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { UsersModule } from './users/users.module';
     MailModule,
     PasswordModule,
     UsersModule,
+    StageModule,
   ],
 
   controllers: [AppController],

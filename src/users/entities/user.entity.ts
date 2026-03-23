@@ -1,7 +1,8 @@
 import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, OneToMany, ManyToOne, JoinColumn } from 'typeorm';
 import { Role } from '@/roles/entities/role.entity';
-import { Runbook } from '@/runbook/entities/runbook.entity'
 import { Company } from '@/company/entities/company.entity';
+import { Runbook } from '@/runbook/entities/runbook.entity';
+import { Stage } from '@/stage/entities/stage.entity';
 
 @Entity('users')
 export class User {
@@ -27,10 +28,13 @@ export class User {
     @CreateDateColumn()
     createdAt: Date;
 
-    @OneToMany(() => Runbook, (runbook) => runbook.createdBy)
-    runbooks: Runbook[];
-
     @ManyToOne(() => Company, (company) => company.users, { eager: true })
     @JoinColumn({ name: 'companyId' })
     company: Company;
+
+    @OneToMany(() => Runbook, (runbook) => runbook.createdBy)
+    runbooks: Runbook[];
+
+    @OneToMany(() => Stage, (stage) => stage.createdBy)
+    stages: Stage[];
 }
