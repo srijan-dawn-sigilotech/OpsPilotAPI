@@ -1,32 +1,52 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index, 
+  CreateDateColumn, UpdateDateColumn, DeleteDateColumn, } from 'typeorm';
 import { User } from '@/users/entities/user.entity';
-import { RunbookStatus } from '@/enums/runbook-status.enum';
+import { RunbookStatus } from './runbook-status.entity';
 
 @Entity('runbooks')
 export class Runbook {
-    @PrimaryGeneratedColumn()
-    runbookId: number;
+  @PrimaryGeneratedColumn()
+  runbookId: number;
 
-    @Column()
-    runbookName: string;
+  @Column()
+  runbookName: string;
 
-    @Column('text')
-    description: string;
+  @Column({ nullable: true })
+  runbookDescription: string;
 
-    @Column({ type: 'date' })
-    startDate: Date;
+  @ManyToOne(() => RunbookStatus, (status) => status.runbooks, { eager: true })
+  @JoinColumn({ name: 'runbookStatusId' })
+  @Index('idx_runbooks_runbookStatus')
+  runbookStatus: RunbookStatus;
 
-    @Column({ type: 'date' })
-    estimatedEndDate: Date;
+  @ManyToOne(() => User, (user) => user.runbooks)
+  @JoinColumn({ name: 'createdBy' })
+  @Index('idx_runbooks_createdBy')
+  createdBy: User;
 
-    @ManyToOne(() => User, (user) => user.runbooks, { eager: false })
-    @JoinColumn({ name: 'createdBy' })
-    createdBy: User;
+  @CreateDateColumn()
+  createdAt: Date;
 
-    @Column({
-        type: 'enum',
-        enum: RunbookStatus,
-        default: RunbookStatus.DRAFT,
-    })
-    status?: RunbookStatus;
+  @ManyToOne(() => User, (user) => user.runbooks)
+  @JoinColumn({ name: 'modifiedBy' })
+  @Index('idx_runbooks_modifiedBy')
+  modifiedBy: User;
+
+  @UpdateDateColumn()
+  modifiedAt: Date;
+
+  @Column({ default: false })
+  isDeleted: boolean;
+
+  @DeleteDateColumn()
+  deletedAt: Date;
+
+  @Column({ type: 'date', nullable: true })
+  startDate: Date;
+
+  @Column({ type: 'date', nullable: true })
+  estimatedEndDate: Date;
+
+  @Column({ type: 'date', nullable: true })
+  endDate: Date;
 }

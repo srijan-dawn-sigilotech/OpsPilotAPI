@@ -1,7 +1,7 @@
-export enum RunbookStatus {
-    DRAFT = 'draft',
-    READY = 'ready',
-    UPCOMING = 'upcoming',
-    ACTIVE = 'active',
-    COMPLETED = 'completed',
+export enum RunbookStatusEnum {
+    ACTIVE = 'ACTIVE',
+    UPCOMING = 'UPCOMING',
+    DRAFT = 'DRAFT',
+    READY = 'READY',
+    COMPLETED = 'COMPLETED',
 }

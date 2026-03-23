@@ -31,7 +31,6 @@ async function bootstrap() {
   if (SWAGGER_ENVS.includes(configService.get<any>('NODE_ENV'))) {
     const config = new DocumentBuilder()
       .setTitle('OpsPilot APIs')
-      .setDescription('OpsPilot Back End REST APIs')
       .setVersion('1.0')
       .addBearerAuth()
       .build();
@@ -40,6 +39,7 @@ async function bootstrap() {
       swaggerOptions: {
         tryItOutEnabled: true,
         deepLinking: false,
+        defaultModelsExpandDepth: 0,
       }});
   }
 
