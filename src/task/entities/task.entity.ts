@@ -1,0 +1,104 @@
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index,
+  CreateDateColumn, UpdateDateColumn, DeleteDateColumn } from 'typeorm';
+import { Runbook } from '../../runbook/entities/runbook.entity';
+import { Stage } from '../../stage/entities/stage.entity';
+import { TaskStatus } from './task-status.entity';
+import { Dependency } from './dependency.entity';
+import { User } from '../../users/entities/user.entity';
+import { TaskPriorityEnum } from '@/enums/task-priority.enum';
+
+@Entity('tasks')
+export class Task {
+  @PrimaryGeneratedColumn()
+  taskId: number;
+
+  @Column()
+  taskName: string;
+
+  @Column({ nullable: true })
+  description: string;
+
+  @Column({ nullable: true })
+  department: string;
+
+  @ManyToOne(() => Runbook, (runbook) => runbook.tasks, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'runbookId' })
+  runbook: Runbook;
+
+  @Column()
+  @Index('idx_tasks_runbookId')
+  runbookId: number;
+
+  @ManyToOne(() => Stage, (stage) => stage.tasks, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'stageId' })
+  stage: Stage;
+
+  @Column()
+  @Index('idx_tasks_stageId')
+  stageId: number;
+
+  @ManyToOne(() => TaskStatus, (status) => status.tasks, { eager: true })
+  @JoinColumn({ name: 'taskStatusId' })
+  taskStatus: TaskStatus;
+
+  @Column()
+  @Index('idx_tasks_taskStatusId')
+  taskStatusId: number;
+
+  @Column({ type: 'enum', enum: TaskPriorityEnum,
+    default: TaskPriorityEnum.MEDIUM })
+  priority: TaskPriorityEnum;
+
+  @ManyToOne(() => User, (user) => user.tasks, { nullable: true })
+  @JoinColumn({ name: 'assignedTo' })
+  assignedTo: User;
+
+  @Column({ nullable: true })
+  @Index('idx_tasks_assignedTo')
+  assignedToId: number;
+
+  @Column({ type: 'int' })
+  duration: number;
+
+  @ManyToOne(() => Dependency, (dependency) => dependency.tasks, 
+    { nullable: true, eager: true })
+  @JoinColumn({ name: 'dependencyId' })
+  dependency: Dependency;
+
+  @Column({ nullable: true })
+  @Index('idx_tasks_dependencyId')
+  dependencyId: number;
+
+  @Column({ nullable: true })
+  attachments: string;
+
+  @ManyToOne(() => User, (user) => user.tasks)
+  @JoinColumn({ name: 'createdBy' })
+  createdBy: User;
+
+  @Column()
+  @Index('idx_tasks_createdBy')
+  createdById: number;
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @ManyToOne(() => User, (user) => user.tasks, { nullable: true })
+  @JoinColumn({ name: 'modifiedBy' })
+  modifiedBy: User;
+
+  @Column({ nullable: true })
+  @Index('idx_tasks_modifiedBy')
+  modifiedById: number;
+
+  @UpdateDateColumn()
+  modifiedAt: Date;
+
+  @Column({ default: false })
+  isDeleted: boolean;
+
+  @DeleteDateColumn()
+  deletedAt: Date;
+}
+export { TaskPriorityEnum };
+

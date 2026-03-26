@@ -21,9 +21,8 @@ export class StageService {
 
     @InjectRepository(StageStatus)
     private readonly stageStatusRepo: Repository<StageStatus>,
-  ) { }
+  ) {}
 
-  // ✅ CREATE
   async create(dto: CreateStageDto, user: User) {
     const runbook = await this.runbookRepo.findOne({
       where: { runbookId: dto.runbookId },
@@ -49,7 +48,6 @@ export class StageService {
     return this.stageRepo.save(stage);
   }
 
-  // ✅ GET FILTERATION BASED ON RUNBOOKID / STAGESTATUSID
   async filter(runbookId?: number, stageStatusId?: number) {
     const where: any = {};
     if (runbookId) { where.runbookId = runbookId; }
@@ -59,7 +57,6 @@ export class StageService {
     });
   }
 
-  // ✅ GET ONE PARTICULAR STAGE ONLY
   async findOne(stageId: number) {
     const stage = await this.stageRepo.findOne({
       where: { stageId },
@@ -72,7 +69,6 @@ export class StageService {
     return stage;
   }
 
-  // ✅ UPDATE
   async update(stageId: number, dto: UpdateStageDto, user: User) {
     const stage = await this.findOne(stageId);
 
@@ -105,7 +101,6 @@ export class StageService {
     return this.stageRepo.save(stage);
   }
 
-  // ✅ SOFT DELETE
   async remove(stageId: number, user: User) {
     const stage = await this.findOne(stageId);
     stage.modifiedById = user.userId;
@@ -114,7 +109,6 @@ export class StageService {
     return this.stageRepo.softRemove(stage);
   }
 
-  // ✅ RESTORE (optional but 🔥 useful)
   async restore(stageId: number) {
     await this.stageRepo.restore(stageId);
     return { message: 'Stage restored successfully' };

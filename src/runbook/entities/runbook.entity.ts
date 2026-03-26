@@ -1,8 +1,9 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index, 
-  CreateDateColumn, UpdateDateColumn, DeleteDateColumn, OneToMany, } from 'typeorm';
+  CreateDateColumn, UpdateDateColumn, DeleteDateColumn, OneToMany } from 'typeorm';
 import { User } from '@/users/entities/user.entity';
 import { RunbookStatus } from './runbook-status.entity';
 import { Stage } from '@/stage/entities/stage.entity';
+import { Task } from '@/task/entities/task.entity';
 
 @Entity('runbooks')
 export class Runbook {
@@ -15,7 +16,6 @@ export class Runbook {
   @Column({ nullable: true })
   runbookDescription: string;
 
-  // 🔗 Status
   @ManyToOne(() => RunbookStatus, (status) => status.runbooks, { eager: true })
   @JoinColumn({ name: 'runbookStatusId' })
   runbookStatus: RunbookStatus;
@@ -24,7 +24,6 @@ export class Runbook {
   @Index('idx_runbooks_runbookStatus')
   runbookStatusId: number;
 
-  // 👤 Created By
   @ManyToOne(() => User, (user) => user.runbooks)
   @JoinColumn({ name: 'createdById' })
   createdBy: User;
@@ -36,7 +35,6 @@ export class Runbook {
   @CreateDateColumn()
   createdAt: Date;
 
-  // 👤 Modified By
   @ManyToOne(() => User, (user) => user.runbooks, { nullable: true })
   @JoinColumn({ name: 'modifiedById' })
   modifiedBy: User;
@@ -48,7 +46,6 @@ export class Runbook {
   @UpdateDateColumn()
   modifiedAt: Date;
 
-  // 🗑️ Soft delete
   @Column({ default: false })
   isDeleted: boolean;
 
@@ -64,7 +61,9 @@ export class Runbook {
   @Column({ type: 'date', nullable: true })
   endDate: Date;
 
-  // 🔗 Stage
   @OneToMany(() => Stage, (stage) => stage.runbook, { cascade: ['soft-remove'] })
   stages: Stage[];
+
+  @OneToMany(() => Task, (task) => task.runbook, { cascade: ['soft-remove'] })
+  tasks: Task[];
 }

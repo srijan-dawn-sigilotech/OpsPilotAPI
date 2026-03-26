@@ -12,6 +12,7 @@ import { MailModule } from './mail/mail.module';
 import { PasswordModule } from './password/password.module';
 import { UsersModule } from './users/users.module';
 import { StageModule } from './stage/stage.module';
+import { TaskModule } from './task/task.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { StageModule } from './stage/stage.module';
     PasswordModule,
     UsersModule,
     StageModule,
+    TaskModule,
   ],
 
   controllers: [AppController],
