@@ -18,18 +18,15 @@ export class RunbookService {
     private readonly runbookStatusRepo: Repository<RunbookStatus>,
   ) {}
 
-  // ✅ CREATE
   async create(dto: CreateRunbookDto, user: User) {
     const { startDate, estimatedEndDate } = dto;
 
-    // 🔴 Business validation
     if (new Date(estimatedEndDate) < new Date(startDate)) {
       throw new BadRequestException('estimatedEndDate cannot be before startDate');
     }
 
-    // ✅ get DRAFT status
-    const status = await this.runbookStatusRepo.findOne({
-      where: { statusName: RunbookStatusEnum.DRAFT },
+    const draftStatus = await this.runbookStatusRepo.findOne({
+      where: { statusName: 'DRAFT' },
     });
     if (!status) {
       throw new InternalServerErrorException('Runbook status not seeded');
@@ -40,14 +37,13 @@ export class RunbookService {
       runbookDescription: dto.description,
       startDate,
       estimatedEndDate,
-      createdById: user.userId,
-      runbookStatusId: status.statusId,
+      createdBy: user,
+      runbookStatus: draftStatus,
     });
     return await this.runbookRepo.save(runbook);
   }
 
-  // ✅ GET ALL (by user)
-  async findAll(userId: number) {
+  async getRunbooksById(userId: number) {
     return this.runbookRepo.find({
       where: {
         createdBy: { userId },
@@ -57,7 +53,6 @@ export class RunbookService {
     });
   }
 
-  // ✅ GET ONE (optional but recommended)
   async findOne(id: number, userId: number) {
     const runbook = await this.runbookRepo.findOne({
       where: {
@@ -74,7 +69,6 @@ export class RunbookService {
     return runbook;
   }
 
-  // ✅ UPDATE
   async update(id: number, dto: UpdateRunbookDto, user: User) {
     const runbook = await this.runbookRepo.findOne({
       where: {
@@ -88,14 +82,12 @@ export class RunbookService {
       throw new NotFoundException('Runbook not found');
     }
 
-    // 🔴 Date validation (only if both provided)
     if (dto.startDate && dto.estimatedEndDate) {
       if (new Date(dto.estimatedEndDate) < new Date(dto.startDate)) {
         throw new BadRequestException('Invalid date range');
       }
     }
 
-    // 👉 Handle status update
     if (dto.runbookStatus) {
       const newStatus = await this.runbookStatusRepo.findOne({
         where: { statusName: dto.runbookStatus },
@@ -118,7 +110,6 @@ export class RunbookService {
     return await this.runbookRepo.save(runbook);
   }
 
-  // ✅ SOFT DELETE
   async softDelete(id: number, user: User) {
     const runbook = await this.runbookRepo.findOne({
       where: {
