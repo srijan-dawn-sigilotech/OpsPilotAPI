@@ -44,7 +44,7 @@ export class AuthService {
       throw new ConflictException('Email Already Exists');
     }
 
-    const hashed = await bcrypt.hash(companyRegisterDto.adminPassword, 10);
+    const hashed = await bcrypt.hash(companyRegisterDto.adminPassword, Number(process.env.SALT_ROUNDS));
 
     const company = this.companyRepo.create({
       companyName: companyRegisterDto.companyName,
@@ -178,22 +178,6 @@ export class AuthService {
       access_token: token,
     };
   }
-
-  async getAllUsers() {
-    return this.userRepo.createQueryBuilder('user')
-      // leftJoin avoids loading all columns, unlike leftJoinAndSelect
-      .leftJoin('user.role', 'role') 
-      .leftJoin('user.company', 'company')
-      .select([
-        'user.userId', 
-        'user.email', 
-        'user.username', 
-        'user.createdAt',
-        'role.roleName',     // Only roleName
-        'company.companyId'  // Only companyId
-      ])
-      .getMany();
-  }   // USE createQueryBuilder('...') FOR TABLE JOINS & SPECIFIC SELECT
 
   async aboutMe(user: any) {
     return {

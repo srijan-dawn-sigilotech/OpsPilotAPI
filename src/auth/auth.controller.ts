@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
@@ -23,24 +23,16 @@ export class AuthController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(RoleEnum.ADMIN)
   @Post('register')
-  @ApiOperation({ summary: 'Register a new user' })
+  @ApiOperation({ summary: 'Register a new user (Admin Only)' })
   register(@Body() registerDto: RegisterDto, @Req() req) {
     return this.authService.register(registerDto, req.user.company.companyId);
   }
 
   @Post('login')
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: 'Login and get JWT token' })
   login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
-  }
-
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER)
-  @Get('users')
-  @ApiOperation({ summary: 'Get all users (Commander Only)' })
-  getAllUsers() {
-    return this.authService.getAllUsers();
   }
 
   @ApiBearerAuth()
