@@ -38,7 +38,6 @@ export class RunbookService {
       startDate,
       estimatedEndDate,
       createdBy: user,
-      modifiedBy: user,
       runbookStatus: draftStatus,
     });
 
