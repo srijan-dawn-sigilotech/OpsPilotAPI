@@ -16,7 +16,6 @@ import * as path from 'path';
           host: configService.get('EMAIL_HOST'),
           port: configService.get('EMAIL_PORT'),
           secure: false,
-          // service: configService.get('EMAIL_SERVICE'),
           auth: {
             user: configService.get('EMAIL_AUTH_USER'),
             pass: configService.get('EMAIL_AUTH_PASSWORD'),

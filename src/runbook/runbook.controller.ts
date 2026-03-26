@@ -15,28 +15,24 @@ import { RoleEnum } from '@/enums/role.enum';
 export class RunbookController {
   constructor(private readonly runbookService: RunbookService) {}
 
-  // ✅ CREATE
   @Post()
   @ApiOperation({ summary: 'Create a new Runbook' })
   create(@Body() dto: CreateRunbookDto, @Req() req) {
     return this.runbookService.create(dto, req.user);
   }
 
-  // ✅ GET ALL
   @Get()
   @ApiOperation({ summary: 'Read all Runbooks Created by Current User' })
-  findAll(@Req() req) {
-    return this.runbookService.findAll(req.user.userId);
+  getRunbooksById(@Req() req) {
+    return this.runbookService.getRunbooksById(req.user.userId);
   }
 
-  // ✅ GET ONE
   @Get(':id')
   @ApiOperation({ summary: 'Read a Single Runbook Through Runbook Id' })
   findOne(@Param('id', ParseIntPipe) id: number, @Req() req) {
     return this.runbookService.findOne(id, req.user.userId);
   }
 
-  // ✅ UPDATE
   @Put(':id')
   @ApiOperation({ summary: 'Update Runbook by Id' })
   update(@Param('id', ParseIntPipe) id: number, 
@@ -44,7 +40,6 @@ export class RunbookController {
     return this.runbookService.update(id, dto, req.user);
   }
 
-  // ✅ DELETE (soft)
   @Delete(':id')
   @ApiOperation({ summary: 'Soft Delete a Runbook' })
   remove(@Param('id', ParseIntPipe) id: number, @Req() req) {

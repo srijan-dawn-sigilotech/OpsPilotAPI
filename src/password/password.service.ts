@@ -28,17 +28,15 @@ export class PasswordService {
     }
 
     const tempPassword = crypto.randomBytes(4).toString('hex');
-    // Generate Temporary Password Using Crypto & then hash it
     const hashedPassword = await bcrypt.hash(tempPassword, 10);
     user.password = hashedPassword;
-    user.isTempPass = true;         // flag
+    user.isTempPass = true;
 
     await this.userRepo.update(userId, {
       password: hashedPassword,
       isTempPass: true,
     });
 
-    // send temp pass through mail
     const payload = {
       mailTo: user.email,
       tempPassword: tempPassword,
@@ -56,13 +54,11 @@ export class PasswordService {
   async resetPassword(userId: number, resetPasswordDto: ResetPasswordDto) {
     const { oldPassword, newPassword, retypePassword } = resetPasswordDto;
 
-    // 1. Find user by ID from token
     const user = await this.userRepo.findOne({ where: { userId } });
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    // 2. Security Check: Compare the old (temporary) password
     const isMatch = await bcrypt.compare(oldPassword, user.password);
     if (!isMatch) {
       throw new UnauthorizedException('Temporary password incorrect');
@@ -71,8 +67,7 @@ export class PasswordService {
       throw new BadRequestException('Passwords do not match');
     }
 
-    // 3. Update and save
-    user.password = await bcrypt.hash(newPassword, 10);
+    user.password = await bcrypt.hash(newPassword, Number(process.env.SALT_ROUNDS));
     user.isTempPass = false;
     await this.userRepo.save(user);
     return { message: 'Password reset successful' };

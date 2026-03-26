@@ -13,7 +13,7 @@ export class New1772520755570 implements MigrationInterface {
         `);
         await queryRunner.query(`
             UPDATE "user" SET "roles" = array_replace("roles"::text[], 'author', 'co-author')::text[]::"public"."user_roles_enum_old" []
-        `);                                     // FIX: Update old enum values before casting
+        `);
         await queryRunner.query(`
             ALTER TABLE "user"
             ALTER COLUMN "roles" DROP DEFAULT
