@@ -24,7 +24,7 @@ export class Stage {
   @Index('idx_stages_runbookId')
   runbookId: number;
 
-  @OneToMany(() => Task, (task) => task.runbook, { cascade: ['soft-remove'] })
+  @OneToMany(() => Task, (task) => task.stage, { cascade: ['soft-remove'] })
   tasks: Task[];
 
   @ManyToOne(() => StageStatus, (status) => status.stages, { eager: true })
@@ -36,22 +36,22 @@ export class Stage {
   stageStatusId: number;
 
   @ManyToOne(() => User, (user) => user.stages)
-  @JoinColumn({ name: 'createdBy' })
+  @JoinColumn({ name: 'createdById' })
   createdBy: User;
 
   @Column()
-  @Index('idx_stages_createdBy')
+  @Index('idx_stages_createdById')
   createdById: number;
 
   @CreateDateColumn()
   createdAt: Date;
 
   @ManyToOne(() => User, (user) => user.stages, { nullable: true })
-  @JoinColumn({ name: 'modifiedBy' })
+  @JoinColumn({ name: 'modifiedById' })
   modifiedBy: User;
 
   @Column({ nullable: true })
-  @Index('idx_stages_modifiedBy')
+  @Index('idx_stages_modifiedById')
   modifiedById: number;
 
   @UpdateDateColumn()

@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Put, Delete, Body, UseGuards, Req, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Post, Get, Put, Delete, Body, UseGuards, Req, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiParam, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { RunbookService } from './runbook.service';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
@@ -22,9 +22,12 @@ export class RunbookController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Read all Runbooks Created by Current User' })
-  findAll(@Req() req) {
-    return this.runbookService.findAll(req.user.userId);
+  @ApiOperation({ summary: 'Read all Runbooks Created by Current User (With statusId Filtration)' })
+  @ApiQuery({ name: 'runbookStatusId', required: false, type: Number })
+  filter(@Req() req, @Query('runbookStatusId') runbookStatusId?: number) {
+    return this.runbookService.filter(req.user,
+      runbookStatusId ? Number(runbookStatusId) : undefined
+    );
   }
 
   @Get(':id')

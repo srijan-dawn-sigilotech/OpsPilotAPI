@@ -23,15 +23,15 @@ export class StageController {
 
   @Get('filter')
   @ApiOperation({ summary: 'Get all Stages with Optional Filters (runbookId, stageStatusId)' })
-  @ApiQuery({ name: 'runbookId', required: false, type: Number })
+  @ApiQuery({ name: 'runbookId', type: Number })
   @ApiQuery({ name: 'stageStatusId', required: false, type: Number })
-  filter(
-    @Query('runbookId') runbookId?: number,
-    @Query('stageStatusId') stageStatusId?: number,
+  filter(@Req() req,
+    @Query('runbookId') runbookId: number,
+    @Query('stageStatusId') stageStatusId?: number
   ) {
     return this.stageService.filter(
-      runbookId ? Number(runbookId) : undefined,
-      stageStatusId ? Number(stageStatusId) : undefined,
+      req.user, Number(runbookId),
+      stageStatusId ? Number(stageStatusId) : undefined
     );
   }
 

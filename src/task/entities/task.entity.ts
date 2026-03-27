@@ -50,11 +50,11 @@ export class Task {
   priority: TaskPriorityEnum;
 
   @ManyToOne(() => User, (user) => user.tasks, { nullable: true })
-  @JoinColumn({ name: 'assignedTo' })
+  @JoinColumn({ name: 'assignedToId' })
   assignedTo: User;
 
   @Column({ nullable: true })
-  @Index('idx_tasks_assignedTo')
+  @Index('idx_tasks_assignedToId')
   assignedToId: number;
 
   @Column({ type: 'int' })
@@ -73,22 +73,22 @@ export class Task {
   attachments: string;
 
   @ManyToOne(() => User, (user) => user.tasks)
-  @JoinColumn({ name: 'createdBy' })
+  @JoinColumn({ name: 'createdById' })
   createdBy: User;
 
   @Column()
-  @Index('idx_tasks_createdBy')
+  @Index('idx_tasks_createdById')
   createdById: number;
 
   @CreateDateColumn()
   createdAt: Date;
 
   @ManyToOne(() => User, (user) => user.tasks, { nullable: true })
-  @JoinColumn({ name: 'modifiedBy' })
+  @JoinColumn({ name: 'modifiedById' })
   modifiedBy: User;
 
   @Column({ nullable: true })
-  @Index('idx_tasks_modifiedBy')
+  @Index('idx_tasks_modifiedById')
   modifiedById: number;
 
   @UpdateDateColumn()
@@ -100,5 +100,3 @@ export class Task {
   @DeleteDateColumn()
   deletedAt: Date;
 }
-export { TaskPriorityEnum };
-

@@ -42,13 +42,13 @@ export class RunbookService {
     return await this.runbookRepo.save(runbook);
   }
 
-  async findAll(userId: number) {
+  async filter(user: User, runbookStatusId?: number) {
     return this.runbookRepo.find({
       where: {
-        createdBy: { userId },
+        createdById: user.userId,
         isDeleted: false,
-      },
-      order: { createdAt: 'DESC' },
+        ...(runbookStatusId && { runbookStatusId })
+      }, order: { createdAt: 'DESC' }, 
     });
   }
 

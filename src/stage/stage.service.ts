@@ -48,19 +48,19 @@ export class StageService {
     return this.stageRepo.save(stage);
   }
 
-  async filter(runbookId?: number, stageStatusId?: number) {
-    const where: any = {};
-    if (runbookId) { where.runbookId = runbookId; }
-    if (stageStatusId) { where.stageStatusId = stageStatusId; }
+  async filter(user: User, runbookId: number, stageStatusId?: number) {
     return this.stageRepo.find({
-      where, order: { createdAt: 'DESC' },
+      where: {
+        createdById: user.userId,
+        isDeleted: false, runbookId,
+        ...(stageStatusId && { stageStatusId })
+      }, order: { createdAt: 'DESC' },
     });
   }
 
   async findOne(stageId: number) {
     const stage = await this.stageRepo.findOne({
-      where: { stageId },
-      relations: ['runbook'],
+      where: { stageId }, relations: ['runbook']
     });
 
     if (!stage) {

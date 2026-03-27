@@ -21,7 +21,7 @@ export class Runbook {
   runbookStatus: RunbookStatus;
 
   @Column()
-  @Index('idx_runbooks_runbookStatus')
+  @Index('idx_runbooks_runbookStatusId')
   runbookStatusId: number;
 
   @ManyToOne(() => User, (user) => user.runbooks)
@@ -29,7 +29,7 @@ export class Runbook {
   createdBy: User;
 
   @Column()
-  @Index('idx_runbooks_createdBy')
+  @Index('idx_runbooks_createdById')
   createdById: number;
 
   @CreateDateColumn()
@@ -40,7 +40,7 @@ export class Runbook {
   modifiedBy: User;
 
   @Column({ nullable: true })
-  @Index('idx_runbooks_modifiedBy')
+  @Index('idx_runbooks_modifiedById')
   modifiedById: number;
 
   @UpdateDateColumn()
