@@ -6,6 +6,7 @@ import { Runbook } from './entities/runbook.entity';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { UpdateRunbookDto } from './dto/update-runbook.dto';
 import { RunbookStatus } from './entities/runbook-status.entity';
+import { RunbookStatusEnum } from '@/enums/runbook-status.enum';
 
 @Injectable()
 export class RunbookService {
@@ -27,8 +28,7 @@ export class RunbookService {
     const draftStatus = await this.runbookStatusRepo.findOne({
       where: { statusName: 'DRAFT' },
     });
-
-    if (!draftStatus) {
+    if (!status) {
       throw new InternalServerErrorException('Runbook status not seeded');
     }
 
@@ -40,7 +40,6 @@ export class RunbookService {
       createdBy: user,
       runbookStatus: draftStatus,
     });
-
     return await this.runbookRepo.save(runbook);
   }
 
@@ -118,6 +117,7 @@ export class RunbookService {
         createdBy: { userId: user.userId },
         isDeleted: false,
       },
+      relations: ['stages'],
     });
 
     if (!runbook) {
