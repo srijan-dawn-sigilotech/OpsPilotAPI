@@ -44,7 +44,9 @@ export class AuthService {
       throw new ConflictException('Email Already Exists');
     }
 
-    const hashed = await bcrypt.hash(companyRegisterDto.adminPassword, 10);
+    const hashed = await bcrypt.hash(
+      companyRegisterDto.adminPassword + process.env.PEPPER, 
+      Number(process.env.SALT_ROUNDS));
 
     const company = this.companyRepo.create({
       companyName: companyRegisterDto.companyName,

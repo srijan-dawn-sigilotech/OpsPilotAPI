@@ -52,5 +52,5 @@ import { TaskModule } from './task/task.module';
     provide: APP_INTERCEPTOR,
     useClass: ActivityInterceptor
   }]})
-  
+
 export class AppModule {}

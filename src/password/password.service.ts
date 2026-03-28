@@ -66,7 +66,9 @@ export class PasswordService {
       throw new BadRequestException('Passwords do not match');
     }
 
-    user.password = await bcrypt.hash(newPassword, 10);
+    user.password = await bcrypt.hash(
+      newPassword + process.env.PEPPER, 
+      Number(process.env.SALT_ROUNDS));
     user.isTempPass = false;
     await this.userRepo.save(user);
     return { message: 'Password reset successful' };
