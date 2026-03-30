@@ -28,7 +28,7 @@ export class RunbookService {
       where: { statusName: RunbookStatusEnum.DRAFT },
     });
     if (!status) {
-      throw new InternalServerErrorException('Runbook status not seeded');
+      throw new InternalServerErrorException('Runbook status not found');
     }
 
     const runbook = this.runbookRepo.create({
@@ -59,6 +59,7 @@ export class RunbookService {
         createdBy: { userId },
         isDeleted: false,
       },
+      relations: { stages: { tasks: true }}
     });
 
     if (!runbook) {

@@ -1,4 +1,4 @@
-import { PartialType } from '@nestjs/mapped-types';
+import { PartialType } from '@nestjs/swagger';
 import { CreateRunbookDto } from './create-runbook.dto';
 import { IsDateString, IsEnum, IsOptional } from 'class-validator';
 import { RunbookStatusEnum } from '@/enums/runbook-status.enum';

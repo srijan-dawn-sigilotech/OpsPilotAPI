@@ -31,7 +31,7 @@ export class StageController {
   ) {
     return this.stageService.filter(
       req.user, Number(runbookId),
-      stageStatusId ? Number(stageStatusId) : undefined
+      stageStatusId && Number(stageStatusId)
     );
   }
 
@@ -40,6 +40,7 @@ export class StageController {
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.stageService.findOne(id);
   }
+
   @Put(':id')
   @ApiOperation({ summary: 'Update a Stage by ID' })
   update(@Param('id', ParseIntPipe) id: number,

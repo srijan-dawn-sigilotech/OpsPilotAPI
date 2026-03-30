@@ -26,7 +26,7 @@ export class RunbookController {
   @ApiQuery({ name: 'runbookStatusId', required: false, type: Number })
   filter(@Req() req, @Query('runbookStatusId') runbookStatusId?: number) {
     return this.runbookService.filter(req.user,
-      runbookStatusId ? Number(runbookStatusId) : undefined
+      runbookStatusId && Number(runbookStatusId)
     );
   }
 

@@ -38,11 +38,11 @@ import { TaskModule } from './task/task.module';
     })}),
 
     AuthModule,
-    RunbookModule,
     ActivityLogModule,
     MailModule,
     PasswordModule,
     UsersModule,
+    RunbookModule,
     StageModule,
     TaskModule,
   ],
