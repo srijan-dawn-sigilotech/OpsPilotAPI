@@ -21,13 +21,17 @@ export class RunbookController {
     return this.runbookService.create(dto, req.user);
   }
 
+  @Get('countRunbooksByStatus')
+  @ApiOperation({ summary: 'Get Task Count Grouped by Runbook and Status'})
+  countRunbooksByStatus(@Req() req) {
+    return this.runbookService.countRunbooksByStatus(req.user)
+  }
+
   @Get()
   @ApiOperation({ summary: 'Read all Runbooks Created by Current User (With statusId Filtration)' })
-  @ApiQuery({ name: 'runbookStatusId', required: false, type: Number })
-  filter(@Req() req, @Query('runbookStatusId') runbookStatusId?: number) {
-    return this.runbookService.filter(req.user,
-      runbookStatusId && Number(runbookStatusId)
-    );
+  @ApiQuery({ name: 'runbookStatus', required: false })
+  filter(@Req() req, @Query('runbookStatus') runbookStatus?: string) {
+    return this.runbookService.filter(req.user, runbookStatus);
   }
 
   @Get(':id')
