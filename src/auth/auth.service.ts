@@ -10,6 +10,7 @@ import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
 import { CompanyRegisterDto } from './dto/company-register.dto';
 import { PasswordService } from '@/password/password.service';
+import { JwtPayload } from './current-user.decorator';
 
 @Injectable()
 export class AuthService {
@@ -36,8 +37,8 @@ export class AuthService {
       throw new ConflictException('Company Name Already Exists');
     }
 
-    const existing_email = await this.companyRepo.findOne({
-      where: { adminEmail: companyRegisterDto.adminEmail },
+    const existing_email = await this.userRepo.findOne({
+      where: { email: companyRegisterDto.adminEmail },
     });
 
     if (existing_email) {
@@ -143,7 +144,8 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Email');
     }
 
-    const isMatch = await bcrypt.compare(loginDto.password, user.password);
+    const isMatch = await bcrypt.compare(
+      loginDto.password + process.env.PEPPER, user.password);
     if (!isMatch) {
       throw new UnauthorizedException('Invalid Password');
     };
@@ -181,10 +183,10 @@ export class AuthService {
     };
   }
 
-  async aboutMe(user: any) {
+  async aboutMe(user: JwtPayload) {
     return {
       message: 'Current User Info',
       user
-    }
+    };
   }
 }

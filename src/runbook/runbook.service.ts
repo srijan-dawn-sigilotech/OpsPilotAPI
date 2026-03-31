@@ -1,7 +1,6 @@
 import { Injectable, BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from '@/users/entities/user.entity';
 import { Runbook } from './entities/runbook.entity';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { UpdateRunbookDto } from './dto/update-runbook.dto';
@@ -18,7 +17,7 @@ export class RunbookService {
     private readonly runbookStatusRepo: Repository<RunbookStatus>,
   ) {}
 
-  async create(dto: CreateRunbookDto, user: User) {
+  async create(dto: CreateRunbookDto, userId: number) {
     const { startDate, estimatedEndDate } = dto;
     if (new Date(estimatedEndDate) < new Date(startDate)) {
       throw new BadRequestException('estimatedEndDate cannot be before startDate');
@@ -36,74 +35,55 @@ export class RunbookService {
       runbookDescription: dto.description,
       startDate,
       estimatedEndDate,
-      createdBy: user,
-      runbookStatus: status,
+      runbookStatusId: status.statusId,
+      createdById: userId,
     });
     return await this.runbookRepo.save(runbook);
   }
 
-  async countRunbooksByStatus(user: User) {
-    const data = await this.runbookRepo
-      .createQueryBuilder("runbook")
-      .innerJoin("runbook_status", "runbookStatus",
-        "runbookStatus.statusId = runbook.runbookStatusId"
-      )
-      .select("runbookStatus.statusName", "status")
-      .addSelect("COUNT(*)", "count")
-      .where("runbook.createdById = :userId", { userId: user.userId })
-      .groupBy("runbookStatus.statusId")
-      .orderBy("runbookStatus.statusId")
+  async countRunbooksByStatus(userId: number) {
+    const data = await this.runbookStatusRepo
+      .createQueryBuilder('status')
+      .leftJoin('runbooks', 'runbooks',
+        `runbooks.runbookStatusId = status.statusId 
+        AND runbooks.createdById = :userId 
+        AND runbooks.isDeleted = false`,
+        { userId })
+      .select('status.statusName', 'status')
+      .addSelect('COUNT(runbooks.runbookId)', 'count')
+      .groupBy('status.statusId')
+      .orderBy('status.statusId', 'ASC')
       .getRawMany();
 
-    const formatted = {};
-    data.forEach(item => {
-      formatted[item.status] = Number(item.count);
-    });
-    return formatted;
+    return data.reduce((acc, item) => {
+      acc[item.status] = Number(item.count);
+      return acc;
+    }, {});
   }
 
-  async filter(user: User, runbookStatus?: string) {
+  async filter(userId: number, runbookStatus?: string) {
     return this.runbookRepo.find({
-      where: {
-        createdById: user.userId,
-        isDeleted: false,
+      where: { createdById: userId, isDeleted: false,
         ...(runbookStatus && { runbookStatus: {
           statusName: runbookStatus.toUpperCase()
         }})
-      }, order: { createdAt: 'DESC' }, 
-      relations: ['runbookStatus']
+      }, order: { runbookId: 'ASC' }
     });
   }
 
-  async findOne(id: number, userId: number) {
+  async findOne(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOne({
-      where: {
-        runbookId: id,
-        createdBy: { userId },
-        isDeleted: false,
-      },
-      relations: { stages: { tasks: true }}
+      where: { runbookId, createdById: userId, isDeleted: false },
     });
 
     if (!runbook) {
       throw new NotFoundException('Runbook not found');
     }
-
     return runbook;
   }
 
-  async update(id: number, dto: UpdateRunbookDto, user: User) {
-    const runbook = await this.runbookRepo.findOne({
-      where: { runbookId: id,
-        createdBy: { userId: user.userId },
-        isDeleted: false,
-      },
-    });
-
-    if (!runbook) {
-      throw new NotFoundException('Runbook not found');
-    }
-
+  async update(runbookId: number, dto: UpdateRunbookDto, userId: number) {
+    const runbook = await this.findOne(runbookId, userId);
     if (dto.startDate && dto.estimatedEndDate) {
       if (new Date(dto.estimatedEndDate) < new Date(dto.startDate)) {
         throw new BadRequestException('Invalid date range');
@@ -112,7 +92,7 @@ export class RunbookService {
 
     if (dto.runbookStatus) {
       const newStatus = await this.runbookStatusRepo.findOne({
-        where: { statusName: dto.runbookStatus },
+        where: { statusName: dto.runbookStatus.toUpperCase() },
       });
 
       if (!newStatus) {
@@ -126,28 +106,16 @@ export class RunbookService {
       runbookDescription: dto.description ?? runbook.runbookDescription,
       startDate: dto.startDate ?? runbook.startDate,
       estimatedEndDate: dto.estimatedEndDate ?? runbook.estimatedEndDate,
-      modifiedBy: user,
+      modifiedById: userId,
     });
 
     return await this.runbookRepo.save(runbook);
   }
 
-  async softDelete(id: number, user: User) {
-    const runbook = await this.runbookRepo.findOne({
-      where: {
-        runbookId: id,
-        createdBy: { userId: user.userId },
-        isDeleted: false,
-      },
-      relations: ['stages'],
-    });
-
-    if (!runbook) {
-      throw new NotFoundException('Runbook not found');
-    }
-
+  async softDelete(runbookId: number, userId: number) {
+    const runbook = await this.findOne(runbookId, userId);
     runbook.isDeleted = true;
-    runbook.modifiedBy = user;
+    runbook.modifiedById = userId;
     await this.runbookRepo.save(runbook);
     return await this.runbookRepo.softRemove(runbook);
   }

@@ -28,7 +28,9 @@ export class PasswordService {
     }
 
     const tempPassword = crypto.randomBytes(4).toString('hex');
-    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+    const hashedPassword = await bcrypt.hash(
+      tempPassword + process.env.PEPPER, 
+      Number(process.env.SALT_ROUNDS));
     user.password = hashedPassword;
     user.isTempPass = true;
 
@@ -58,7 +60,8 @@ export class PasswordService {
       throw new NotFoundException('User not found');
     }
 
-    const isMatch = await bcrypt.compare(oldPassword, user.password);
+    const isMatch = await bcrypt.compare(
+      oldPassword + process.env.PEPPER, user.password);
     if (!isMatch) {
       throw new UnauthorizedException('Temporary password incorrect');
     }

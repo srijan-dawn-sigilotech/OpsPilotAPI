@@ -8,6 +8,7 @@ import { RolesGuard } from './roles.guard';
 import { Roles } from './roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
 import { CompanyRegisterDto } from './dto/company-register.dto';
+import { CurrentUser, type JwtPayload } from './current-user.decorator';
 
 @Controller('auth')
 export class AuthController {
@@ -39,7 +40,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Get('me')
   @ApiOperation({ summary: 'Info About Current User' })
-  aboutMe(@Req() req) {
-    return this.authService.aboutMe(req.user);
+  aboutMe(@CurrentUser('all') user: JwtPayload) {
+    return this.authService.aboutMe(user);
   }
 }
