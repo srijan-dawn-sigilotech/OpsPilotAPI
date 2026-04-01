@@ -9,6 +9,7 @@ import { Roles } from '@/auth/roles.decorator';
 import { RolesGuard } from '@/auth/roles.guard';
 import { RoleEnum } from '@/enums/role.enum';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { CurrentUser } from '@/auth/current-user.decorator';
 
 @Controller('task')
 @ApiBearerAuth()
@@ -19,32 +20,32 @@ export class TaskController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new Task Under an Existing Stage' })
-  create(@Body() dto: CreateTaskDto, @Req() req) {
-    return this.taskService.create(dto, req.user);
+  create(@Body() dto: CreateTaskDto, @CurrentUser() userId: number) {
+    return this.taskService.create(dto, userId);
   }
 
-  @Get()
+  @Get('filter')
   @ApiOperation({ summary: 'Get All Tasks With Optional Filters' })
-  findAll(@Query() filter: FilterTaskDto) {
-    return this.taskService.findAll(filter);
+  filter(@Query() filter: FilterTaskDto, @CurrentUser() userId: number) {
+    return this.taskService.filter(filter, userId);
   }
 
   @Get(':taskId')
   @ApiOperation({ summary: 'Get a Single Task by Task ID' })
-  findOne(@Param('taskId', ParseIntPipe) taskId: number) {
-    return this.taskService.findOne(taskId);
+  findOne(@Param('taskId', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
+    return this.taskService.findOne(taskId, userId);
   }
 
   @Put(':taskId')
   @ApiOperation({ summary: 'Update a Task by ID' })
   update(@Param('taskId', ParseIntPipe) taskId: number,
-    @Body() dto: UpdateTaskDto, @Req() req) {
-    return this.taskService.update(taskId, dto, req.user);
+    @Body() dto: UpdateTaskDto, @CurrentUser() userId: number) {
+    return this.taskService.update(taskId, dto, userId);
   }
 
   @Delete(':taskId')
   @ApiOperation({ summary: 'Soft Delete a Task by ID' })
-  remove(@Param('taskId', ParseIntPipe) taskId: number, @Req() req) {
-    return this.taskService.softDelete(taskId, req.user);
+  remove(@Param('taskId', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
+    return this.taskService.softDelete(taskId, userId);
   }
 }

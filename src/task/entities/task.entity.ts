@@ -46,7 +46,7 @@ export class Task {
   taskStatusId: number;
 
   @Column({ type: 'enum', enum: TaskPriorityEnum,
-    default: TaskPriorityEnum.MEDIUM })
+    default: TaskPriorityEnum.MEDIUM, nullable: true })
   priority: TaskPriorityEnum;
 
   @ManyToOne(() => User, (user) => user.tasks, { nullable: true })
@@ -57,7 +57,7 @@ export class Task {
   @Index('idx_tasks_assignedToId')
   assignedToId: number;
 
-  @Column({ type: 'int' })
+  @Column({ type: 'int', nullable: true })
   duration: number;
 
   @ManyToOne(() => Dependency, (dependency) => dependency.tasks, 
