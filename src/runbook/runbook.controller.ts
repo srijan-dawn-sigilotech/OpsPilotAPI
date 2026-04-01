@@ -1,5 +1,5 @@
-import { Controller, Post, Get, Put, Delete, Body, UseGuards, Req, Param, ParseIntPipe } from '@nestjs/common';
-import { ApiBearerAuth, ApiParam, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { Controller, Post, Get, Put, Delete, Body, UseGuards, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { RunbookService } from './runbook.service';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { UpdateRunbookDto } from './dto/update-runbook.dto';
@@ -7,6 +7,7 @@ import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { RolesGuard } from '@/auth/roles.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
+import { CurrentUser } from '@/auth/current-user.decorator';
 
 @Controller('runbook')
 @ApiBearerAuth()
@@ -17,32 +18,39 @@ export class RunbookController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new Runbook' })
-  create(@Body() dto: CreateRunbookDto, @Req() req) {
-    return this.runbookService.create(dto, req.user);
+  create(@Body() dto: CreateRunbookDto, @CurrentUser() userId: number) {
+    return this.runbookService.create(dto, userId);
+  }
+
+  @Get('countRunbooksByStatus')
+  @ApiOperation({ summary: 'Get Task Count Grouped by Runbook and Status'})
+  countRunbooksByStatus(@CurrentUser() userId: number) {
+    return this.runbookService.countRunbooksByStatus(userId)
   }
 
   @Get()
-  @ApiOperation({ summary: 'Read all Runbooks Created by Current User' })
-  getRunbooksById(@Req() req) {
-    return this.runbookService.getRunbooksById(req.user.userId);
+  @ApiOperation({ summary: 'Read all Runbooks Created by Current User (With statusId Filtration)' })
+  @ApiQuery({ name: 'runbookStatus', required: false })
+  filter(@CurrentUser() userId: number, @Query('runbookStatus') runbookStatus?: string) {
+    return this.runbookService.filter(userId, runbookStatus);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Read a Single Runbook Through Runbook Id' })
-  findOne(@Param('id', ParseIntPipe) id: number, @Req() req) {
-    return this.runbookService.findOne(id, req.user.userId);
+  findOne(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+    return this.runbookService.findOne(runbookId, userId);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update Runbook by Id' })
-  update(@Param('id', ParseIntPipe) id: number, 
-  @Body() dto: UpdateRunbookDto, @Req() req) {
-    return this.runbookService.update(id, dto, req.user);
+  update(@Param('id', ParseIntPipe) runbookId: number, 
+  @Body() dto: UpdateRunbookDto, @CurrentUser() userId: number) {
+    return this.runbookService.update(runbookId, dto, userId);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Soft Delete a Runbook' })
-  remove(@Param('id', ParseIntPipe) id: number, @Req() req) {
-    return this.runbookService.softDelete(id, req.user);
+  remove(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+    return this.runbookService.softDelete(runbookId, userId);
   }
 }

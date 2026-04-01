@@ -3,6 +3,7 @@ import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Stage } from '@/stage/entities/stage.entity';
+import { Task } from '@/task/entities/task.entity';
 
 @Entity('users')
 export class User {
@@ -37,4 +38,10 @@ export class User {
 
     @OneToMany(() => Stage, (stage) => stage.createdBy)
     stages: Stage[];
+
+    @OneToMany(() => Task, (task) => task.createdBy)
+    tasks: Task[];
+
+    @OneToMany(() => Task, (task) => task.assignedTo)
+    assignedTasks: Task[];
 }

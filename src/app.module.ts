@@ -12,6 +12,7 @@ import { MailModule } from './mail/mail.module';
 import { PasswordModule } from './password/password.module';
 import { UsersModule } from './users/users.module';
 import { StageModule } from './stage/stage.module';
+import { TaskModule } from './task/task.module';
 
 @Module({
   imports: [
@@ -37,12 +38,13 @@ import { StageModule } from './stage/stage.module';
     })}),
 
     AuthModule,
-    RunbookModule,
     ActivityLogModule,
     MailModule,
     PasswordModule,
     UsersModule,
+    RunbookModule,
     StageModule,
+    TaskModule,
   ],
 
   controllers: [AppController],
@@ -50,5 +52,5 @@ import { StageModule } from './stage/stage.module';
     provide: APP_INTERCEPTOR,
     useClass: ActivityInterceptor
   }]})
-  
+
 export class AppModule {}

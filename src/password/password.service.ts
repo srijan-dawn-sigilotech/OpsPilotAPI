@@ -28,7 +28,9 @@ export class PasswordService {
     }
 
     const tempPassword = crypto.randomBytes(4).toString('hex');
-    const hashedPassword = await bcrypt.hash(tempPassword, 10);
+    const hashedPassword = await bcrypt.hash(
+      tempPassword + process.env.PEPPER, 
+      Number(process.env.SALT_ROUNDS));
     user.password = hashedPassword;
     user.isTempPass = true;
 
@@ -53,13 +55,13 @@ export class PasswordService {
 
   async resetPassword(userId: number, resetPasswordDto: ResetPasswordDto) {
     const { oldPassword, newPassword, retypePassword } = resetPasswordDto;
-
     const user = await this.userRepo.findOne({ where: { userId } });
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    const isMatch = await bcrypt.compare(oldPassword, user.password);
+    const isMatch = await bcrypt.compare(
+      oldPassword + process.env.PEPPER, user.password);
     if (!isMatch) {
       throw new UnauthorizedException('Temporary password incorrect');
     }
