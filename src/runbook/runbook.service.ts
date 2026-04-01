@@ -36,19 +36,42 @@ export class RunbookService {
       runbookDescription: dto.description,
       startDate,
       estimatedEndDate,
-      createdById: user.userId,
-      runbookStatusId: status.statusId,
+      createdBy: user,
+      runbookStatus: status,
     });
     return await this.runbookRepo.save(runbook);
   }
 
-  async filter(user: User, runbookStatusId?: number) {
+  async countRunbooksByStatus(user: User) {
+    const data = await this.runbookRepo
+      .createQueryBuilder("runbook")
+      .innerJoin("runbook_status", "runbookStatus",
+        "runbookStatus.statusId = runbook.runbookStatusId"
+      )
+      .select("runbookStatus.statusName", "status")
+      .addSelect("COUNT(*)", "count")
+      .where("runbook.createdById = :userId", { userId: user.userId })
+      .groupBy("runbookStatus.statusId")
+      .orderBy("runbookStatus.statusId")
+      .getRawMany();
+
+    const formatted = {};
+    data.forEach(item => {
+      formatted[item.status] = Number(item.count);
+    });
+    return formatted;
+  }
+
+  async filter(user: User, runbookStatus?: string) {
     return this.runbookRepo.find({
       where: {
         createdById: user.userId,
         isDeleted: false,
-        ...(runbookStatusId && { runbookStatusId })
+        ...(runbookStatus && { runbookStatus: {
+          statusName: runbookStatus.toUpperCase()
+        }})
       }, order: { createdAt: 'DESC' }, 
+      relations: ['runbookStatus']
     });
   }
 
