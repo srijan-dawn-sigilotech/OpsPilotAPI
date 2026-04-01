@@ -7,7 +7,6 @@ import { CreateStageDto } from './dto/create-stage.dto';
 import { UpdateStageDto } from './dto/update-stage.dto';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { StageStatus } from './entities/stage-status.entity';
-import { User } from '@/users/entities/user.entity';
 import { StageStatusEnum } from '@/enums/stage-status.enum';
 
 @Injectable()
@@ -23,7 +22,7 @@ export class StageService {
     private readonly stageStatusRepo: Repository<StageStatus>,
   ) {}
 
-  async create(dto: CreateStageDto, user: User) {
+  async create(dto: CreateStageDto, userId: number) {
     const runbook = await this.runbookRepo.findOne({
       where: { runbookId: dto.runbookId },
     });
@@ -43,24 +42,28 @@ export class StageService {
       stageDescription: dto.description,
       runbookId: dto.runbookId,
       stageStatusId: status.statusId,
-      createdById: user.userId,
+      createdById: userId,
     });
     return this.stageRepo.save(stage);
   }
 
-  async filter(user: User, runbookId: number, stageStatusId?: number) {
-    return this.stageRepo.find({
-      where: {
-        createdById: user.userId,
-        isDeleted: false, runbookId,
-        ...(stageStatusId && { stageStatusId })
-      }, order: { createdAt: 'DESC' },
-    });
+  async filter(userId: number, runbookId: number, stageStatus?: string) {
+    const qb = this.stageRepo.createQueryBuilder('stage')
+      .leftJoinAndSelect('stage.stageStatus', 'status')
+      .where('stage.createdById = :userId', { userId })
+      .andWhere('stage.runbookId = :runbookId', { runbookId })
+      .andWhere('stage.isDeleted = false');
+
+    if (stageStatus) {
+      qb.andWhere('status.statusName = :stageStatus',
+        { stageStatus: stageStatus.toUpperCase() });
+    }
+    return qb.orderBy('stage.stageId', 'ASC').getMany();
   }
 
-  async findOne(stageId: number) {
+  async findOne(stageId: number, userId: number) {
     const stage = await this.stageRepo.findOne({
-      where: { stageId }, relations: ['runbook']
+      where: { stageId, createdById: userId, isDeleted: false }
     });
 
     if (!stage) {
@@ -69,8 +72,8 @@ export class StageService {
     return stage;
   }
 
-  async update(stageId: number, dto: UpdateStageDto, user: User) {
-    const stage = await this.findOne(stageId);
+  async update(stageId: number, dto: UpdateStageDto, userId: number) {
+    const stage = await this.findOne(stageId, userId);
 
     if (dto.runbookId) {
       const runbook = await this.runbookRepo.findOne({
@@ -84,7 +87,7 @@ export class StageService {
 
     if (dto.stageStatus) {
       const status = await this.stageStatusRepo.findOne({
-        where: { statusName: dto.stageStatus },
+        where: { statusName: dto.stageStatus.toUpperCase() },
       });
       if (!status) {
         throw new NotFoundException('Stage status not found');
@@ -95,15 +98,15 @@ export class StageService {
     Object.assign(stage, {
       stageName: dto.stageName ?? stage.stageName,
       stageDescription: dto.description ?? stage.stageDescription,
-      modifiedById: user.userId,
+      modifiedById: userId,
     });
 
     return this.stageRepo.save(stage);
   }
 
-  async remove(stageId: number, user: User) {
-    const stage = await this.findOne(stageId);
-    stage.modifiedById = user.userId;
+  async remove(stageId: number, userId: number) {
+    const stage = await this.findOne(stageId, userId);
+    stage.modifiedById = userId;
     stage.isDeleted = true;
     await this.stageRepo.save(stage);
     return this.stageRepo.softRemove(stage);
