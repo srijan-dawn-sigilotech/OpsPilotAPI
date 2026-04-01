@@ -1,5 +1,7 @@
 import { IsOptional, IsNumber, IsEnum, IsDefined } from 'class-validator';
 import { TaskPriorityEnum } from '@/enums/task-priority.enum';
+import { TaskStatusEnum } from '@/enums/task-status.enum';
+import { TaskDependencyEnum } from '@/enums/task-dependency.enum';
 
 export class FilterTaskDto {
   @IsDefined()
@@ -11,18 +13,21 @@ export class FilterTaskDto {
   stageId?: number;
 
   @IsOptional()
-  @IsNumber()
-  statusId?: number;
+  @IsEnum(TaskStatusEnum)
+  taskStatus?: TaskStatusEnum;
 
   @IsOptional()
-  @IsNumber()
-  dependencyId?: number;
+  @IsEnum(TaskPriorityEnum)
+  priority?: TaskPriorityEnum;
 
   @IsOptional()
   @IsNumber()
   assignedToId?: number;
 
   @IsOptional()
-  @IsEnum(TaskPriorityEnum)
-  priority?: TaskPriorityEnum;
+  @IsEnum(TaskDependencyEnum)
+  dependency?: TaskDependencyEnum;
+
+  @IsOptional()
+  department?: string;
 }

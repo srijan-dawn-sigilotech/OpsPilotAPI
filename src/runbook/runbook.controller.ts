@@ -28,7 +28,7 @@ export class RunbookController {
     return this.runbookService.countRunbooksByStatus(userId)
   }
 
-  @Get()
+  @Get('filter')
   @ApiOperation({ summary: 'Read all Runbooks Created by Current User (With statusId Filtration)' })
   @ApiQuery({ name: 'runbookStatus', required: false })
   filter(@CurrentUser() userId: number, @Query('runbookStatus') runbookStatus?: string) {

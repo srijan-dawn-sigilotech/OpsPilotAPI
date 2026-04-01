@@ -9,6 +9,8 @@ import { Stage } from '@/stage/entities/stage.entity';
 import { TaskStatus } from './entities/task-status.entity';
 import { TaskStatusEnum } from '@/enums/task-status.enum';
 import { User } from '@/users/entities/user.entity';
+import { TaskPriorityEnum } from '@/enums/task-priority.enum';
+import { Dependency } from './entities/dependency.entity';
 
 @Injectable()
 export class TaskService {
@@ -21,154 +23,154 @@ export class TaskService {
 
     @InjectRepository(TaskStatus)
     private readonly statusRepo: Repository<TaskStatus>,
+
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+
+    @InjectRepository(Dependency)
+    private readonly dependencyRepo: Repository<Dependency>,
   ) {}
 
-  async create(dto: CreateTaskDto, user: User) {
+  async create(dto: CreateTaskDto, userId: number) {
     const stage = await this.stageRepo.findOne({
-      where: { stageId: dto.stageId, isDeleted: false },
-      relations: ['runbook'],
+      where: { stageId: dto.stageId, isDeleted: false }
     });
-
-    if (!stage) throw new NotFoundException('Stage not found');
+    if (!stage) {
+      throw new NotFoundException('Stage not found');
+    }
 
     const defaultStatus = await this.statusRepo.findOne({
-      where: { statusName: TaskStatusEnum.NOT_STARTED },
+      where: { statusName: TaskStatusEnum.NOT_STARTED }
     });
+    if (!defaultStatus) {
+      throw new NotFoundException('Default status missing');
+    }
 
-    if (!defaultStatus) throw new NotFoundException('Default status missing');
+    let assignedUser: User | null = null;
+    if (dto.assignedToId) {
+      assignedUser = await this.userRepo.findOne({
+        where: { userId: dto.assignedToId }
+      });
+      if (!assignedUser) {
+        throw new NotFoundException('Assigned user not found');
+      }
+    }
 
-    const payload: DeepPartial<Task> = {
+    let dependency: Dependency | null = null;
+    if (dto.dependency) {
+      dependency = await this.dependencyRepo.findOne({
+        where: { dependencyName: dto.dependency }
+      });
+      if (!dependency) {
+        throw new NotFoundException('Dependency not found');
+      }
+    }
+
+    const task = this.taskRepo.create({
       taskName: dto.taskName,
       description: dto.description,
       department: dto.department,
-
-      stage: { stageId: dto.stageId },
-      stageId: dto.stageId,
-
-      runbook: { runbookId: stage.runbookId },
       runbookId: stage.runbookId,
-
-      taskStatus: { statusId: defaultStatus.statusId },
+      stageId: stage.stageId,
       taskStatusId: defaultStatus.statusId,
-
       priority: dto.priority,
-
-      assignedTo: dto.assignedToId ? { userId: dto.assignedToId } : undefined,
-      assignedToId: dto.assignedToId,
-
+      assignedToId: assignedUser?.userId,
       duration: dto.duration,
-
-      dependency: dto.dependencyId
-        ? { dependencyId: dto.dependencyId }
-        : undefined,
-      dependencyId: dto.dependencyId,
-
+      dependencyId: dependency?.dependencyId,
       attachments: dto.attachments,
+      createdById: userId,
+    });
 
-      createdBy: user,
-      createdById: user.userId,
-    };
-
-    const task = this.taskRepo.create(payload);
     return this.taskRepo.save(task);
   }
 
-  async findAll(filter: FilterTaskDto) {
-    const qb = this.taskRepo
-      .createQueryBuilder('task')
-      .leftJoinAndSelect('task.runbook', 'runbook')
-      .leftJoinAndSelect('task.stage', 'stage')
-      .leftJoinAndSelect('task.taskStatus', 'status')
-      .leftJoinAndSelect('task.dependency', 'dependency')
+  async filter(filter: FilterTaskDto, userId: number) {
+    const qb = this.taskRepo.createQueryBuilder('task')
+      .leftJoin('task.runbook', 'runbook')
+      .leftJoin('task.stage', 'stage')
+      .leftJoin('task.taskStatus', 'status')
+      .leftJoin('task.dependency', 'dependency')
       .leftJoin('task.assignedTo', 'assignedTo')
       .leftJoin('task.createdBy', 'createdBy')
       .leftJoin('task.modifiedBy', 'modifiedBy')
+      .where('task.isDeleted = false')
+      .andWhere('task.createdById = :userId', { userId })
+      .andWhere('task.runbookId = :runbookId', { runbookId: filter.runbookId });
 
-      .addSelect([
-        'assignedTo.userId',
-        'assignedTo.email',
-        'assignedTo.username',
-        'assignedTo.createdAt',
+    const filterMap: Record<string, string> = {
+      runbookId: 'task.runbookId',
+      stageId: 'task.stageId',
+      taskStatus: 'status.statusName',
+      priority: 'task.priority',
+      assignedToId: 'task.assignedToId',
+      dependency: 'dependency.dependencyName',
+      department: 'task.department',
+    };
 
-        'createdBy.userId',
-        'createdBy.email',
-        'createdBy.username',
-        'createdBy.createdAt',
-
-        'modifiedBy.userId',
-        'modifiedBy.email',
-        'modifiedBy.username',
-        'modifiedBy.createdAt',
-      ])
-
-      .where('task.isDeleted = false');
-
-    if (filter.runbookId) {
-      qb.andWhere('task.runbookId = :runbookId', {
-        runbookId: filter.runbookId,
-      });
-    }
-
-    if (filter.stageId) {
-      qb.andWhere('task.stageId = :stageId', {
-        stageId: filter.stageId,
-      });
-    }
-
-    if (filter.statusId) {
-      qb.andWhere('task.statusId = :statusId', {
-        statusId: filter.statusId,
-      });
-    }
-
-    if (filter.dependencyId) {
-      qb.andWhere('task.dependencyId = :dependencyId', {
-        dependencyId: filter.dependencyId,
-      });
-    }
-
-    if (filter.assignedToId) {
-      qb.andWhere('task.assignedToId = :assignedToId', {
-        assignedToId: filter.assignedToId,
-      });
-    }
-
-    if (filter.priority) {
-      qb.andWhere('task.priority = :priority', {
-        priority: filter.priority,
-      });
-    }
-
-    return qb.getMany();
+    Object.entries(filter).forEach(([key, value]) => {
+      if (!value) return;
+      qb.andWhere(`${filterMap[key]} = :${key}`, { [key]: value });
+    });
+    return qb.orderBy('task.taskId', 'ASC').getMany();
   }
 
-  async findOne(taskId: number) {
+  async findOne(taskId: number, userId: number) {
     const task = await this.taskRepo.findOne({
-      where: { taskId, isDeleted: false },
-      relations: ['runbook', 'stage', 'taskStatus', 'assignedTo', 'dependency', 'createdBy', 'modifiedBy'],
+      where: { taskId, createdById: userId, isDeleted: false }
     });
 
-    if (!task) throw new NotFoundException('Task not found');
-
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
     return task;
   }
 
-  async update(taskId: number, dto: UpdateTaskDto, user: User) {
-    const task = await this.findOne(taskId);
+  async update(taskId: number, dto: UpdateTaskDto, userId: number) {
+    const task = await this.findOne(taskId, userId);
 
     if (dto.stageId) {
       const stage = await this.stageRepo.findOne({
-        where: { stageId: dto.stageId, isDeleted: false },
+        where: { stageId: dto.stageId, isDeleted: false }
       });
 
-      if (!stage) throw new NotFoundException('Stage not found');
+      if (!stage) {
+        throw new NotFoundException('Stage not found');
+      }
+      task.stageId = stage.stageId;
+      task.runbookId = stage.runbookId;
+    }
 
-      Object.assign(task, {
-        stage: { stageId: dto.stageId },
-        stageId: dto.stageId,
-        runbook: { runbookId: stage.runbookId },
-        runbookId: stage.runbookId,
+    if (dto.taskStatus) {
+      const status = await this.statusRepo.findOne({
+        where: { statusName: dto.taskStatus }
       });
+
+      if (!status) {
+        throw new NotFoundException('Task status not found');
+      }
+      task.taskStatusId = status.statusId;
+    }
+
+    if (dto.assignedToId) {
+      const assignedUser = await this.userRepo.findOne({
+        where: { userId: dto.assignedToId }
+      });
+
+      if (!assignedUser) {
+        throw new NotFoundException('Assigned user not found');
+      }
+      task.assignedToId = assignedUser.userId;
+    }
+
+    if (dto.dependency) {
+      const dependency = await this.dependencyRepo.findOne({
+        where: { dependencyName: dto.dependency }
+      });
+
+      if (!dependency) {
+        throw new NotFoundException('Dependency not found');
+      }
+      task.dependencyId = dependency.dependencyId;
     }
 
     Object.assign(task, {
@@ -178,46 +180,16 @@ export class TaskService {
       priority: dto.priority ?? task.priority,
       duration: dto.duration ?? task.duration,
       attachments: dto.attachments ?? task.attachments,
-    });
-
-    if (dto.taskStatusId) {
-      Object.assign(task, {
-        taskStatus: { statusId: dto.taskStatusId },
-        taskStatusId: dto.taskStatusId,
-      });
-    }
-
-    if (dto.assignedToId !== undefined) {
-      Object.assign(task, {
-        assignedTo: dto.assignedToId
-          ? ({ userId: dto.assignedToId } as any)
-          : undefined,
-        assignedToId: dto.assignedToId,
-      });
-    }
-
-    if (dto.dependencyId !== undefined) {
-      Object.assign(task, {
-        dependency: dto.dependencyId
-          ? ({ dependencyId: dto.dependencyId } as any)
-          : undefined,
-        dependencyId: dto.dependencyId,
-      });
-    }
-
-    Object.assign(task, {
-      modifiedBy: user,
-      modifiedById: user.userId,
+      modifiedById: userId,
     });
 
     return this.taskRepo.save(task);
   }
 
-  async softDelete(taskId: number, user: User) {
-    const task = await this.findOne(taskId);
+  async softDelete(taskId: number, userId: number) {
+    const task = await this.findOne(taskId, userId);
     task.isDeleted = true;
-    task.modifiedBy = user;
-    task.modifiedById = user.userId;
+    task.modifiedById = userId;
     this.taskRepo.save(task);
     return this.taskRepo.softRemove(task);
   }
