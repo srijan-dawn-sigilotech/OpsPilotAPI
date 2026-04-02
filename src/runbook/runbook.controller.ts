@@ -35,22 +35,22 @@ export class RunbookController {
     return this.runbookService.filter(userId, runbookStatus);
   }
 
-  @Get(':id')
+  @Get(':runbookId')
   @ApiOperation({ summary: 'Read a Single Runbook Through Runbook Id' })
-  findOne(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+  findOne(@Param('runbookId', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
     return this.runbookService.findOne(runbookId, userId);
   }
 
-  @Put(':id')
+  @Put(':runbookId')
   @ApiOperation({ summary: 'Update Runbook by Id' })
-  update(@Param('id', ParseIntPipe) runbookId: number, 
+  update(@Param('runbookId', ParseIntPipe) runbookId: number, 
   @Body() dto: UpdateRunbookDto, @CurrentUser() userId: number) {
     return this.runbookService.update(runbookId, dto, userId);
   }
 
-  @Delete(':id')
+  @Delete(':runbookId')
   @ApiOperation({ summary: 'Soft Delete a Runbook' })
-  remove(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+  remove(@Param('runbookId', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
     return this.runbookService.softDelete(runbookId, userId);
   }
 }

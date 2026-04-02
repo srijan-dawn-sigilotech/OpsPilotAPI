@@ -33,22 +33,22 @@ export class StageController {
     return this.stageService.filter(userId, runbookId, stageStatus);
   }
 
-  @Get(':id')
+  @Get(':stageId')
   @ApiOperation({ summary: 'Get a Single Stage Through Stage ID' })
-  findOne(@Param('id', ParseIntPipe) stageId: number, @CurrentUser() userId: number) {
+  findOne(@Param('stageId', ParseIntPipe) stageId: number, @CurrentUser() userId: number) {
     return this.stageService.findOne(stageId, userId);
   }
 
-  @Put(':id')
+  @Put(':stageId')
   @ApiOperation({ summary: 'Update a Stage by ID' })
-  update(@Param('id', ParseIntPipe) stageId: number,
+  update(@Param('stageId', ParseIntPipe) stageId: number,
     @Body() dto: UpdateStageDto, @CurrentUser() userId: number) {
     return this.stageService.update(stageId, dto, userId);
   }
 
-  @Delete(':id')
+  @Delete(':stageId')
   @ApiOperation({ summary: 'Soft Delete a Stage by ID' })
-  remove(@Param('id', ParseIntPipe) stageId: number, @CurrentUser() userId: number) {
+  remove(@Param('stageId', ParseIntPipe) stageId: number, @CurrentUser() userId: number) {
     return this.stageService.remove(stageId, userId);
   }
 }

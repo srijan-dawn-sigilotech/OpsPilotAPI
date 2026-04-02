@@ -12,14 +12,12 @@ import { PasswordService } from '@/password/password.service';
 import { MailModule } from '@/mail/mail.module';
 
 @Module({
-  imports: [
+  imports: [ MailModule,
     TypeOrmModule.forFeature([User, Role, Company]),
-    MailModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get('JWT_SECRET'),
-        signOptions: { expiresIn: '1h'},
+        secret: configService.get('JWT_SECRET')
       }),
     }),
   ],
