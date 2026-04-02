@@ -166,7 +166,8 @@ export class AuthService {
       company,
     };
 
-    const token = this.jwtService.sign(payload);
+    const expiresIn = 3600;
+    const token = this.jwtService.sign(payload, { expiresIn });
 
     if (user.isTempPass === true) {
       return {
@@ -179,7 +180,8 @@ export class AuthService {
 
     return {
       message: 'Login Successful',
-      access_token: token,
+      access_token: token, expiresIn,
+      expiresAt: new Date(Date.now() + expiresIn * 1000),
     };
   }
 
