@@ -18,11 +18,6 @@ export class RunbookService {
   ) {}
 
   async create(dto: CreateRunbookDto, userId: number) {
-    const { startDate, estimatedEndDate } = dto;
-    if (new Date(estimatedEndDate) < new Date(startDate)) {
-      throw new BadRequestException('estimatedEndDate cannot be before startDate');
-    }
-
     const status = await this.runbookStatusRepo.findOne({
       where: { statusName: RunbookStatusEnum.DRAFT },
     });
@@ -33,8 +28,7 @@ export class RunbookService {
     const runbook = this.runbookRepo.create({
       runbookName: dto.runbookName,
       runbookDescription: dto.description,
-      startDate,
-      estimatedEndDate,
+      startDate: dto.startDate,
       runbookStatusId: status.statusId,
       createdById: userId,
     });
@@ -84,12 +78,6 @@ export class RunbookService {
 
   async update(runbookId: number, dto: UpdateRunbookDto, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
-    if (dto.startDate && dto.estimatedEndDate) {
-      if (new Date(dto.estimatedEndDate) < new Date(dto.startDate)) {
-        throw new BadRequestException('Invalid date range');
-      }
-    }
-
     if (dto.runbookStatus) {
       const newStatus = await this.runbookStatusRepo.findOne({
         where: { statusName: dto.runbookStatus.toUpperCase() },
@@ -105,7 +93,6 @@ export class RunbookService {
       runbookName: dto.runbookName ?? runbook.runbookName,
       runbookDescription: dto.description ?? runbook.runbookDescription,
       startDate: dto.startDate ?? runbook.startDate,
-      estimatedEndDate: dto.estimatedEndDate ?? runbook.estimatedEndDate,
       modifiedById: userId,
     });
 

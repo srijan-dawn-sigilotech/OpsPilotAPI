@@ -19,17 +19,12 @@ export class CreateTaskDto {
   stageId: number;
 
   @IsOptional()
-  @Transform(({ value }) => value?.toUpperCase())
-  @IsEnum(TaskPriorityEnum)
-  priority: TaskPriorityEnum = TaskPriorityEnum.MEDIUM;
-
-  @IsOptional()
   @IsNumber()
   assignedToId?: number;
 
   @IsOptional()
   @IsNumber()
-  duration: number;
+  duration?: number;
 
   @IsOptional()
   @Transform(({ value }) => value?.toUpperCase())
