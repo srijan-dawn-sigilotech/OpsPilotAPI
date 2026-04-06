@@ -9,8 +9,11 @@ import { Stage } from '@/stage/entities/stage.entity';
 import { User } from '@/users/entities/user.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Task, TaskStatus, Dependency, Stage, User])],
+  imports: [TypeOrmModule.forFeature([
+    Task, TaskStatus, Dependency, Stage, User
+  ])],
   controllers: [TaskController],
   providers: [TaskService],
+  exports: [TaskService],
 })
 export class TaskModule {}

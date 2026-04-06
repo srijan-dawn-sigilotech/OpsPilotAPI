@@ -6,6 +6,8 @@ import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { UpdateRunbookDto } from './dto/update-runbook.dto';
 import { RunbookStatus } from './entities/runbook-status.entity';
 import { RunbookStatusEnum } from '@/enums/runbook-status.enum';
+import { StageService } from '@/stage/stage.service';
+import { Stage } from '@/stage/entities/stage.entity';
 
 @Injectable()
 export class RunbookService {
@@ -15,6 +17,11 @@ export class RunbookService {
 
     @InjectRepository(RunbookStatus)
     private readonly runbookStatusRepo: Repository<RunbookStatus>,
+
+    @InjectRepository(Stage)
+    private readonly stageRepo: Repository<Stage>,
+
+    private readonly stageService: StageService,
   ) {}
 
   async create(dto: CreateRunbookDto, userId: number) {
@@ -101,6 +108,14 @@ export class RunbookService {
 
   async softDelete(runbookId: number, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
+
+    const stages = await this.stageRepo.find({
+      where: { runbookId: runbook.runbookId, isDeleted: false },
+    });
+    await Promise.all(stages.map(stage => {
+      this.stageService.remove(stage.stageId, userId);
+    }));
+
     runbook.isDeleted = true;
     runbook.modifiedById = userId;
     await this.runbookRepo.save(runbook);

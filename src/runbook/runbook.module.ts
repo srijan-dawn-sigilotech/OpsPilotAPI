@@ -4,9 +4,13 @@ import { Runbook } from './entities/runbook.entity';
 import { RunbookService } from './runbook.service';
 import { RunbookController } from './runbook.controller';
 import { RunbookStatus } from './entities/runbook-status.entity';
+import { Stage } from '@/stage/entities/stage.entity';
+import { StageModule } from '@/stage/stage.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Runbook, RunbookStatus])],
+  imports: [TypeOrmModule.forFeature([
+    Runbook, RunbookStatus, Stage
+  ]), StageModule ],
   controllers: [RunbookController],
   providers: [RunbookService],
 })
