@@ -13,6 +13,7 @@ import { PasswordModule } from './password/password.module';
 import { UsersModule } from './users/users.module';
 import { StageModule } from './stage/stage.module';
 import { TaskModule } from './task/task.module';
+import { GateModule } from './gate/gate.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { TaskModule } from './task/task.module';
     RunbookModule,
     StageModule,
     TaskModule,
+    GateModule,
   ],
 
   controllers: [AppController],

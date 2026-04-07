@@ -49,7 +49,7 @@ export class Task {
     default: TaskPriorityEnum.MEDIUM, nullable: true })
   priority: TaskPriorityEnum;
 
-  @ManyToOne(() => User, (user) => user.tasks, { nullable: true })
+  @ManyToOne(() => User, (user) => user.assignedTasks, { nullable: true })
   @JoinColumn({ name: 'assignedToId' })
   assignedTo: User;
 
