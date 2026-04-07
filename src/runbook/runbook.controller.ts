@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Put, Delete, Body, UseGuards, Param, ParseIntPipe, Query } from '@nestjs/common';
+import { Controller, Post, Get, Put, Delete, Body, UseGuards, Param, ParseIntPipe, Query, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { RunbookService } from './runbook.service';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
@@ -8,6 +8,7 @@ import { RolesGuard } from '@/auth/roles.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
 import { CurrentUser } from '@/auth/current-user.decorator';
+import { RunbookStatusEnum } from '@/enums/runbook-status.enum';
 
 @Controller('runbook')
 @ApiBearerAuth()
@@ -39,6 +40,13 @@ export class RunbookController {
   @ApiOperation({ summary: 'Read a Single Runbook Through Runbook Id' })
   findOne(@Param('runbookId', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
     return this.runbookService.findOne(runbookId, userId);
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Change Runbook Status' })
+  changeStatus(@Param('id', ParseIntPipe) runbookId: number, 
+    @Query('newStatus') newStatus: RunbookStatusEnum, @CurrentUser() userId: number) {
+    return this.runbookService.changeStatus(runbookId, newStatus, userId);
   }
 
   @Put(':runbookId')

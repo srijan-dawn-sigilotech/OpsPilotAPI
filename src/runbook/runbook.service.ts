@@ -82,6 +82,53 @@ export class RunbookService {
     }
     return runbook;
   }
+async changeStatus(
+  runbookId: number,
+  newStatus: RunbookStatusEnum,
+  userId: number,
+) {
+  if (!Object.values(RunbookStatusEnum).includes(newStatus)) {
+    throw new BadRequestException('Invalid Status Enum');
+  }
+
+  const runbook = await this.runbookRepo.findOne({
+    where: { runbookId, isDeleted: false },
+    relations: ['runbookStatus'],
+  });
+
+  if (!runbook) {
+    throw new NotFoundException('Runbook not found');
+  }
+
+  const currentStatus = runbook.runbookStatus.statusName as RunbookStatusEnum;
+  const { DRAFT, READY, UPCOMING, ACTIVE, COMPLETED } = RunbookStatusEnum;
+  const transitions: Record<RunbookStatusEnum, RunbookStatusEnum[]> = {
+    [DRAFT]: [READY],
+    [READY]: [DRAFT, UPCOMING, ACTIVE],
+    [UPCOMING]: [READY, ACTIVE],
+    [ACTIVE]: [UPCOMING, READY, COMPLETED],
+    [COMPLETED]: [ACTIVE],
+  };
+
+  const allowed = transitions[currentStatus] || [];
+  if (!allowed.includes(newStatus)) {
+    throw new BadRequestException(
+      `Invalid transition: ${currentStatus} → ${newStatus}`,
+    );
+  }
+
+  const targetStatus = await this.runbookStatusRepo.findOne({
+    where: { statusName: newStatus },
+  });
+  if (!targetStatus) {
+    throw new BadRequestException('Status not configured in DB');
+  }
+
+  runbook.runbookStatusId = targetStatus.statusId;
+  runbook.runbookStatus = targetStatus;
+  runbook.modifiedById = userId;
+  return this.runbookRepo.save(runbook);
+}
 
   async update(runbookId: number, dto: UpdateRunbookDto, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
