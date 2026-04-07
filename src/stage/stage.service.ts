@@ -1,13 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-
 import { Stage } from './entities/stage.entity';
 import { CreateStageDto } from './dto/create-stage.dto';
 import { UpdateStageDto } from './dto/update-stage.dto';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { StageStatus } from './entities/stage-status.entity';
 import { StageStatusEnum } from '@/enums/stage-status.enum';
+import { Task } from '@/task/entities/task.entity';
+import { TaskService } from '@/task/task.service';
 
 @Injectable()
 export class StageService {
@@ -20,6 +21,11 @@ export class StageService {
 
     @InjectRepository(StageStatus)
     private readonly stageStatusRepo: Repository<StageStatus>,
+
+    @InjectRepository(Task)
+    private readonly taskRepo: Repository<Task>,
+
+    private readonly taskService: TaskService,
   ) {}
 
   async create(dto: CreateStageDto, userId: number) {
@@ -106,6 +112,14 @@ export class StageService {
 
   async remove(stageId: number, userId: number) {
     const stage = await this.findOne(stageId, userId);
+
+    const tasks = await this.taskRepo.find({
+      where: { stageId: stage.stageId, isDeleted: false }
+    });
+    await Promise.all(tasks.map(task => {
+      this.taskService.softDelete(task.taskId, userId);
+    }));
+
     stage.modifiedById = userId;
     stage.isDeleted = true;
     await this.stageRepo.save(stage);

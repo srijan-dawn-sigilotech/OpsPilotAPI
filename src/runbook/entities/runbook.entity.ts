@@ -57,9 +57,6 @@ export class Runbook {
   startDate: Date;
 
   @Column({ type: 'date', nullable: true })
-  estimatedEndDate: Date;
-
-  @Column({ type: 'date', nullable: true })
   endDate: Date;
 
   @OneToMany(() => Stage, (stage) => stage.runbook, { cascade: ['soft-remove'] })
