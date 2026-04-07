@@ -9,11 +9,8 @@ export class CreateRunbookDto {
     @IsOptional()
     description: string;
 
+    @IsOptional()
     @IsDateString()
     @ApiProperty({ type: 'string', format: 'date', example: 'yyyy-mm-dd' })
     startDate: string;
-
-    @IsDateString()
-    @ApiProperty({ type: 'string', format: 'date', example: 'yyyy-mm-dd' })
-    estimatedEndDate: string;
 }

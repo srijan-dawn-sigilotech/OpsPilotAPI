@@ -1,5 +1,4 @@
 import { IsOptional, IsNumber, IsEnum, IsDefined } from 'class-validator';
-import { TaskPriorityEnum } from '@/enums/task-priority.enum';
 import { TaskStatusEnum } from '@/enums/task-status.enum';
 import { TaskDependencyEnum } from '@/enums/task-dependency.enum';
 
@@ -15,10 +14,6 @@ export class FilterTaskDto {
   @IsOptional()
   @IsEnum(TaskStatusEnum)
   taskStatus?: TaskStatusEnum;
-
-  @IsOptional()
-  @IsEnum(TaskPriorityEnum)
-  priority?: TaskPriorityEnum;
 
   @IsOptional()
   @IsNumber()

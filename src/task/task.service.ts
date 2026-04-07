@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DeepPartial, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { FilterTaskDto } from './dto/filter-task.dto';
@@ -9,7 +9,6 @@ import { Stage } from '@/stage/entities/stage.entity';
 import { TaskStatus } from './entities/task-status.entity';
 import { TaskStatusEnum } from '@/enums/task-status.enum';
 import { User } from '@/users/entities/user.entity';
-import { TaskPriorityEnum } from '@/enums/task-priority.enum';
 import { Dependency } from './entities/dependency.entity';
 
 @Injectable()
@@ -73,7 +72,6 @@ export class TaskService {
       runbookId: stage.runbookId,
       stageId: stage.stageId,
       taskStatusId: defaultStatus.statusId,
-      priority: dto.priority,
       assignedToId: assignedUser?.userId,
       duration: dto.duration,
       dependencyId: dependency?.dependencyId,
@@ -101,7 +99,6 @@ export class TaskService {
       runbookId: 'task.runbookId',
       stageId: 'task.stageId',
       taskStatus: 'status.statusName',
-      priority: 'task.priority',
       assignedToId: 'task.assignedToId',
       dependency: 'dependency.dependencyName',
       department: 'task.department',
@@ -177,7 +174,6 @@ export class TaskService {
       taskName: dto.taskName ?? task.taskName,
       description: dto.description ?? task.description,
       department: dto.department ?? task.department,
-      priority: dto.priority ?? task.priority,
       duration: dto.duration ?? task.duration,
       attachments: dto.attachments ?? task.attachments,
       modifiedById: userId,

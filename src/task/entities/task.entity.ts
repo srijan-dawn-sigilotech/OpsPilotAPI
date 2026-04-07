@@ -5,7 +5,6 @@ import { Stage } from '../../stage/entities/stage.entity';
 import { TaskStatus } from './task-status.entity';
 import { Dependency } from './dependency.entity';
 import { User } from '../../users/entities/user.entity';
-import { TaskPriorityEnum } from '@/enums/task-priority.enum';
 
 @Entity('tasks')
 export class Task {
@@ -44,10 +43,6 @@ export class Task {
   @Column()
   @Index('idx_tasks_taskStatusId')
   taskStatusId: number;
-
-  @Column({ type: 'enum', enum: TaskPriorityEnum,
-    default: TaskPriorityEnum.MEDIUM, nullable: true })
-  priority: TaskPriorityEnum;
 
   @ManyToOne(() => User, (user) => user.tasks, { nullable: true })
   @JoinColumn({ name: 'assignedToId' })
