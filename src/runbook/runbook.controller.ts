@@ -51,6 +51,6 @@ export class RunbookController {
   @Delete(':runbookId')
   @ApiOperation({ summary: 'Soft Delete a Runbook' })
   remove(@Param('runbookId', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
-    return this.runbookService.softDelete(runbookId, userId);
+    return this.runbookService.remove(runbookId, userId);
   }
 }

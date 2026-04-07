@@ -6,6 +6,7 @@ import { UpdateGateDto } from './dto/update-gate.dto';
 import { Gate } from './entities/gate.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { User } from '@/users/entities/user.entity';
+import { FilterGateDto } from './dto/filter-gate.dto';
 
 @Injectable()
 export class GateService {
@@ -39,12 +40,29 @@ export class GateService {
     return await this.gateRepo.save(gate);
   }
 
-  async findAll(userId: number) {
-    const gates = await this.gateRepo.find({
-      where: { createdById: userId, isDeleted: false },
-      order: { gateId: 'ASC' },
+  async filter(filterGateDto: FilterGateDto, userId: number) {
+    const qb = this.gateRepo.createQueryBuilder('gate')
+      .leftJoin('gate.runbook', 'runbook')
+      .leftJoin('gate.stage', 'stage')
+      .leftJoin('gate.assignedTo', 'assignedTo')
+      .leftJoin('gate.createdBy', 'createdBy')
+      .leftJoin('gate.modifiedBy', 'modifiedBy')
+      .where('gate.isDeleted = false')
+      .andWhere('gate.createdById = :userId', { userId })
+      .andWhere('gate.runbookId = :runbookId', { runbookId: filterGateDto.runbookId});
+
+    const filterMap: Record<string, string> = {
+      runbookId: 'gate.runbookId',
+      stageId: 'gate.stageId',
+      assignedToId: 'gate.assignedToId',
+      approved: 'gate.approved',
+    };
+
+    Object.entries(filterGateDto).forEach(([key, value]) => {
+      if (!value) return;
+      qb.andWhere(`${filterMap[key]} = :${key}`, { [key]: value });
     });
-    return gates;
+    return qb.orderBy('gate.gateId', 'ASC').getMany();
   }
 
   async findOne(id: number, userId: number) {

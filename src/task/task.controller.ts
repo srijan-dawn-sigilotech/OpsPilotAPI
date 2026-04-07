@@ -46,6 +46,6 @@ export class TaskController {
   @Delete(':taskId')
   @ApiOperation({ summary: 'Soft Delete a Task by ID' })
   remove(@Param('taskId', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
-    return this.taskService.softDelete(taskId, userId);
+    return this.taskService.remove(taskId, userId);
   }
 }

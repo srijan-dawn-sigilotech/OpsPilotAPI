@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Put, Param, Delete, UseGuards, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Put, Param, Delete, UseGuards, ParseIntPipe, Query } from '@nestjs/common';
 import { GateService } from './gate.service';
 import { CreateGateDto } from './dto/create-gate.dto';
 import { UpdateGateDto } from './dto/update-gate.dto';
@@ -8,8 +8,9 @@ import { RolesGuard } from '@/auth/roles.guard';
 import { RoleEnum } from '@/enums/role.enum';
 import { Roles } from '@/auth/roles.decorator';
 import { CurrentUser } from '@/auth/current-user.decorator';
+import { FilterGateDto } from './dto/filter-gate.dto';
 
-@Controller('gate')
+@Controller('gates')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER)
@@ -24,8 +25,8 @@ export class GateController {
 
   @Get()
   @ApiOperation({ summary: 'Fetch all Gates Made by the Current User' })
-  findAll(@CurrentUser() userId: number) {
-    return this.gateService.findAll(userId);
+  filter(@Query() filterGateDto: FilterGateDto, @CurrentUser() userId: number) {
+    return this.gateService.filter(filterGateDto, userId);
   }
 
   @Get(':id')
