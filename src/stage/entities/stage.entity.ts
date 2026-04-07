@@ -4,6 +4,7 @@ import { User } from '@/users/entities/user.entity';
 import { StageStatus } from './stage-status.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Task } from '@/task/entities/task.entity';
+import { Gate } from '@/gate/entities/gate.entity';
 
 @Entity('stages')
 export class Stage {
@@ -26,6 +27,9 @@ export class Stage {
 
   @OneToMany(() => Task, (task) => task.stage, { cascade: ['soft-remove'] })
   tasks: Task[];
+
+  @OneToMany(() => Gate, (gate) => gate.stage, { cascade: ['soft-remove'] })
+  gates: Gate[];
 
   @ManyToOne(() => StageStatus, (status) => status.stages, { eager: true })
   @JoinColumn({ name: 'stageStatusId' })

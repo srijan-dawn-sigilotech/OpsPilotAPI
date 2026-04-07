@@ -1,0 +1,49 @@
+import { Controller, Get, Post, Body, Put, Param, Delete, UseGuards, ParseIntPipe } from '@nestjs/common';
+import { GateService } from './gate.service';
+import { CreateGateDto } from './dto/create-gate.dto';
+import { UpdateGateDto } from './dto/update-gate.dto';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
+import { RolesGuard } from '@/auth/roles.guard';
+import { RoleEnum } from '@/enums/role.enum';
+import { Roles } from '@/auth/roles.decorator';
+import { CurrentUser } from '@/auth/current-user.decorator';
+
+@Controller('gate')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER)
+export class GateController {
+  constructor(private readonly gateService: GateService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new Gate Under an Existing Stage' })
+  create(@Body() createGateDto: CreateGateDto, @CurrentUser() userId: number) {
+    return this.gateService.create(createGateDto, userId);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Fetch all Gates Made by the Current User' })
+  findAll(@CurrentUser() userId: number) {
+    return this.gateService.findAll(userId);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Fetch a Single Gate by Gate ID' })
+  findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() userId: number) {
+    return this.gateService.findOne(+id, userId);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update a Gate by ID'})
+  update(@Param('id', ParseIntPipe) id: number, 
+  @Body() updateGateDto: UpdateGateDto, @CurrentUser() userId: number) {
+    return this.gateService.update(+id, updateGateDto, userId);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Soft Delete a Gate by ID' })
+  remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() userId: number) {
+    return this.gateService.remove(+id, userId);
+  }
+}
