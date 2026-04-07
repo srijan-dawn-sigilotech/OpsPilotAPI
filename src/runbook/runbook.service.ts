@@ -106,7 +106,7 @@ export class RunbookService {
     return await this.runbookRepo.save(runbook);
   }
 
-  async softDelete(runbookId: number, userId: number) {
+  async remove(runbookId: number, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
 
     const stages = await this.stageRepo.find({

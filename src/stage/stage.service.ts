@@ -9,6 +9,8 @@ import { StageStatus } from './entities/stage-status.entity';
 import { StageStatusEnum } from '@/enums/stage-status.enum';
 import { Task } from '@/task/entities/task.entity';
 import { TaskService } from '@/task/task.service';
+import { Gate } from '@/gate/entities/gate.entity';
+import { GateService } from '@/gate/gate.service';
 
 @Injectable()
 export class StageService {
@@ -26,6 +28,11 @@ export class StageService {
     private readonly taskRepo: Repository<Task>,
 
     private readonly taskService: TaskService,
+
+    @InjectRepository(Gate)
+    private readonly gateRepo: Repository<Gate>,
+
+    private readonly gateService: GateService,
   ) {}
 
   async create(dto: CreateStageDto, userId: number) {
@@ -117,7 +124,14 @@ export class StageService {
       where: { stageId: stage.stageId, isDeleted: false }
     });
     await Promise.all(tasks.map(task => {
-      this.taskService.softDelete(task.taskId, userId);
+      this.taskService.remove(task.taskId, userId);
+    }));
+
+    const gates = await this.gateRepo.find({
+      where: { stageId: stage.stageId, isDeleted: false }
+    });
+    await Promise.all(gates.map(gate => {
+      this.gateService.remove(gate.gateId, userId);
     }));
 
     stage.modifiedById = userId;

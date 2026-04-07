@@ -182,7 +182,7 @@ export class TaskService {
     return this.taskRepo.save(task);
   }
 
-  async softDelete(taskId: number, userId: number) {
+  async remove(taskId: number, userId: number) {
     const task = await this.findOne(taskId, userId);
     task.isDeleted = true;
     task.modifiedById = userId;

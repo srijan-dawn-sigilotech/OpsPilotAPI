@@ -10,5 +10,6 @@ import { Gate } from './entities/gate.entity';
   imports: [TypeOrmModule.forFeature([Gate, Stage, User])],
   controllers: [GateController],
   providers: [GateService],
+  exports: [GateService],
 })
 export class GateModule {}
