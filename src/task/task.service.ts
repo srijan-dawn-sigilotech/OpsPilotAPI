@@ -194,7 +194,7 @@ export class TaskService {
         throw new NotFoundException('Dependency task not found');
       }
 
-      task.dependencyId = dependency.dependencyId;
+      task.dependency = dependency;
       task.dependencyTaskId = dependencyTask.taskId;
     }
     else {
