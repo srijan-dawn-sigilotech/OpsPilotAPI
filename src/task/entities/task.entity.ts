@@ -47,11 +47,11 @@ export class Task {
 
   @ManyToOne(() => User, (user) => user.tasks, { nullable: true })
   @JoinColumn({ name: 'assignedToId' })
-  assignedTo: User;
+  assignedTo: User | null;
 
   @Column({ nullable: true })
   @Index('idx_tasks_assignedToId')
-  assignedToId: number;
+  assignedToId: number | null;
 
   @Column({ type: 'int', nullable: true })
   duration: number;
@@ -59,19 +59,19 @@ export class Task {
   @ManyToOne(() => Dependency, (dependency) => dependency.tasks, 
     { nullable: true, eager: true })
   @JoinColumn({ name: 'dependencyId' })
-  dependency: Dependency;
+  dependency: Dependency | null;
 
   @Column({ nullable: true })
   @Index('idx_tasks_dependencyId')
-  dependencyId: number;
+  dependencyId: number | null;
 
   @ManyToOne(() => Task, (task) => task.dependentTasks, {
     nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'dependencyTaskId' })
-  dependencyTask: Task;
+  dependencyTask: Task | null;
 
   @Column({ nullable: true })
-  dependencyTaskId: number;
+  dependencyTaskId: number | null;
 
   @OneToMany(() => Task, (task) => task.dependencyTask)
   dependentTasks: Task[];
