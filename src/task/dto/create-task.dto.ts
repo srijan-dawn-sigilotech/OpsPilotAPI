@@ -36,10 +36,6 @@ export class CreateTaskDto {
   @IsNumber()
   dependencyTaskId?: number | null;
 
-  @ValidateIf((o) => o.dependency !== undefined)
-  @IsNumber()
-  dependencyTaskId?: number;
-
   @IsOptional()
   @IsString()
   attachments?: string;
