@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -10,6 +10,7 @@ import { TaskStatus } from './entities/task-status.entity';
 import { TaskStatusEnum } from '@/enums/task-status.enum';
 import { User } from '@/users/entities/user.entity';
 import { Dependency } from './entities/dependency.entity';
+import { TaskDependencyEnum } from '@/enums/task-dependency.enum';
 
 @Injectable()
 export class TaskService {
@@ -56,12 +57,23 @@ export class TaskService {
     }
 
     let dependency: Dependency | null = null;
+    let dependencyTask: Task | null = null;
     if (dto.dependency) {
       dependency = await this.dependencyRepo.findOne({
         where: { dependencyName: dto.dependency }
       });
       if (!dependency) {
         throw new NotFoundException('Dependency not found');
+      }
+
+      if(!dto.dependencyTaskId) {
+        throw new BadRequestException('dependencyTaskId is required when dependency is set')
+      }
+      dependencyTask = await this.taskRepo.findOne({
+        where: { taskId: dto.dependencyTaskId, isDeleted: false },
+      });
+      if (!dependencyTask) {
+        throw new NotFoundException('Dependency task not found');
       }
     }
 
@@ -75,6 +87,7 @@ export class TaskService {
       assignedToId: assignedUser?.userId,
       duration: dto.duration,
       dependencyId: dependency?.dependencyId,
+      dependencyTaskId: dependencyTask?.taskId,
       attachments: dto.attachments,
       createdById: userId,
     });
@@ -167,7 +180,21 @@ export class TaskService {
       if (!dependency) {
         throw new NotFoundException('Dependency not found');
       }
+
+      if(!dto.dependencyTaskId) {
+        throw new BadRequestException('dependencyTaskId is required when dependency is set')
+      }
+      const dependencyTask = await this.taskRepo.findOne({
+        where: { taskId: dto.dependencyTaskId, isDeleted: false },
+      });
+      if (!dependencyTask) {
+        throw new NotFoundException('Dependency task not found');
+      }
+
+      task.dependency = dependency;
       task.dependencyId = dependency.dependencyId;
+      task.dependencyTask = dependencyTask;
+      task.dependencyTaskId = dependencyTask.taskId;
     }
 
     Object.assign(task, {
@@ -180,6 +207,87 @@ export class TaskService {
     });
 
     return this.taskRepo.save(task);
+  }
+
+  async updateStatus(taskId: number, status: TaskStatusEnum) {
+    const task = await this.taskRepo.findOne({
+      where: { taskId, isDeleted: false },
+      relations: ['dependency'],
+    });
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+
+    const statusEntity = await this.statusRepo.findOne({
+      where: { statusName: status },
+    });
+    if (!statusEntity) {
+      throw new NotFoundException('Task status not found');
+    }
+
+    if (task.dependencyTaskId && 
+      task.taskStatus.statusName === TaskStatusEnum.NOT_STARTED
+    ) {
+      throw new BadRequestException(
+        'Cannot change status of a dependent task before its predecessor is completed'
+      );
+    }
+
+    task.taskStatus = statusEntity;
+    task.taskStatusId = statusEntity.statusId;
+    await this.taskRepo.save(task);
+
+    const dependents = await this.taskRepo.find({
+      where: { dependencyTaskId: taskId, isDeleted: false },
+      relations: ['dependency'],
+    });
+
+    for (const t of dependents) {
+      if (t.taskStatus?.statusName !== TaskStatusEnum.NOT_STARTED) continue;
+      let unlock = false;
+      const type = t.dependency?.dependencyName;
+
+      switch (type) {
+        case TaskDependencyEnum.FINISH_TO_START:
+          if (
+            status === TaskStatusEnum.DONE ||
+            status === TaskStatusEnum.SKIPPED
+          ) {
+            unlock = true;
+          }
+          break;
+
+        case TaskDependencyEnum.START_TO_START:
+          if (status === TaskStatusEnum.IN_PROGRESS) {
+            unlock = true;
+          }
+          break;
+      }
+
+      if (unlock) {
+        const readyStatus = await this.statusRepo.findOne({
+          where: { statusName: TaskStatusEnum.READY },
+        });
+        if (!readyStatus) {
+          throw new NotFoundException('Task status not found');
+        }
+
+        t.taskStatus = readyStatus;
+        t.taskStatusId = readyStatus.statusId;
+        const savedTask = await this.taskRepo.save(t);
+        return { currentTask: task, dependentTask: savedTask };
+      }
+    }
+
+    return task;
+  }
+
+  async getDependents(taskId: number) {
+    return this.taskRepo.find({
+      where: { dependencyTaskId: taskId, isDeleted: false },
+      relations: ['dependency'],
+      order: { taskId: 'ASC' },
+    });
   }
 
   async remove(taskId: number, userId: number) {

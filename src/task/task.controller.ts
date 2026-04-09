@@ -1,4 +1,4 @@
-import { Post, Body, Get, Query, Param, Put, Req, Delete, 
+import { Post, Body, Get, Query, Param, Patch, Put, Delete, 
   Controller, ParseIntPipe, UseGuards } from '@nestjs/common';
 import { TaskService } from './task.service';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -10,6 +10,7 @@ import { RolesGuard } from '@/auth/roles.guard';
 import { RoleEnum } from '@/enums/role.enum';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '@/auth/current-user.decorator';
+import { TaskStatusEnum } from '@/enums/task-status.enum';
 
 @Controller('task')
 @ApiBearerAuth()
@@ -41,6 +42,20 @@ export class TaskController {
   update(@Param('taskId', ParseIntPipe) taskId: number,
     @Body() dto: UpdateTaskDto, @CurrentUser() userId: number) {
     return this.taskService.update(taskId, dto, userId);
+  }
+
+  @Patch(':id/status')
+  updateStatus(
+    @Param('id', ParseIntPipe) taskId: number,
+    @Query('status') status: TaskStatusEnum,
+  ) {
+    return this.taskService.updateStatus(taskId,
+      status.toUpperCase() as TaskStatusEnum);
+  }
+
+  @Get(':id/dependents')
+  getDependents(@Param('id', ParseIntPipe) taskId: number) {
+    return this.taskService.getDependents(taskId);
   }
 
   @Delete(':taskId')
