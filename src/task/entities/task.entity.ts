@@ -76,6 +76,17 @@ export class Task {
   @OneToMany(() => Task, (task) => task.dependencyTask)
   dependentTasks: Task[];
 
+  @ManyToOne(() => Task, (task) => task.dependentTasks, {
+    nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'dependencyTaskId' })
+  dependencyTask: Task;
+
+  @Column({ nullable: true })
+  dependencyTaskId: number;
+
+  @OneToMany(() => Task, (task) => task.dependencyTask)
+  dependentTasks: Task[];
+
   @Column({ nullable: true })
   attachments: string;
 
