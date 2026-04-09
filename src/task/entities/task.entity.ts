@@ -1,5 +1,6 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index,
-  CreateDateColumn, UpdateDateColumn, DeleteDateColumn } from 'typeorm';
+  CreateDateColumn, UpdateDateColumn, DeleteDateColumn, 
+  OneToMany} from 'typeorm';
 import { Runbook } from '../../runbook/entities/runbook.entity';
 import { Stage } from '../../stage/entities/stage.entity';
 import { TaskStatus } from './task-status.entity';
@@ -63,6 +64,17 @@ export class Task {
   @Column({ nullable: true })
   @Index('idx_tasks_dependencyId')
   dependencyId: number;
+
+  @ManyToOne(() => Task, (task) => task.dependentTasks, {
+    nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'dependencyTaskId' })
+  dependencyTask: Task;
+
+  @Column({ nullable: true })
+  dependencyTaskId: number;
+
+  @OneToMany(() => Task, (task) => task.dependencyTask)
+  dependentTasks: Task[];
 
   @Column({ nullable: true })
   attachments: string;
