@@ -19,20 +19,22 @@ export class CreateTaskDto {
 
   @IsOptional()
   @IsNumber()
-  assignedToId?: number;
+  assignedToId?: number | null;
 
   @IsOptional()
   @IsNumber()
   duration?: number;
 
   @IsOptional()
-  @Transform(({ value }) => value?.toUpperCase())
+  @Transform(({ value }) => {
+    if (value === '' || value === null) return null;
+    return value?.toUpperCase(); })
   @IsEnum(TaskDependencyEnum)
-  dependency?: TaskDependencyEnum;
+  dependency?: TaskDependencyEnum | null;
 
-  @ValidateIf((o) => o.dependency !== undefined)
+  @ValidateIf((o) => o.dependency != null)
   @IsNumber()
-  dependencyTaskId?: number;
+  dependencyTaskId?: number | null;
 
   @IsOptional()
   @IsString()

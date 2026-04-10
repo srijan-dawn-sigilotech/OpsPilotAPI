@@ -92,7 +92,7 @@ export class TaskService {
       createdById: userId,
     });
 
-    return this.taskRepo.save(task);
+    return await this.taskRepo.save(task);
   }
 
   async filter(filter: FilterTaskDto, userId: number) {
@@ -171,6 +171,9 @@ export class TaskService {
       }
       task.assignedToId = assignedUser.userId;
     }
+    else {
+      task.assignedToId = null;
+    }
 
     if (dto.dependency) {
       const dependency = await this.dependencyRepo.findOne({
@@ -192,9 +195,11 @@ export class TaskService {
       }
 
       task.dependency = dependency;
-      task.dependencyId = dependency.dependencyId;
-      task.dependencyTask = dependencyTask;
       task.dependencyTaskId = dependencyTask.taskId;
+    }
+    else {
+      task.dependency = null;
+      task.dependencyTaskId = null;
     }
 
     Object.assign(task, {
@@ -206,7 +211,7 @@ export class TaskService {
       modifiedById: userId,
     });
 
-    return this.taskRepo.save(task);
+    return await this.taskRepo.save(task);
   }
 
   async updateStatus(taskId: number, status: TaskStatusEnum) {
@@ -283,7 +288,7 @@ export class TaskService {
   }
 
   async getDependents(taskId: number) {
-    return this.taskRepo.find({
+    return await this.taskRepo.find({
       where: { dependencyTaskId: taskId, isDeleted: false },
       relations: ['dependency'],
       order: { taskId: 'ASC' },
@@ -294,7 +299,7 @@ export class TaskService {
     const task = await this.findOne(taskId, userId);
     task.isDeleted = true;
     task.modifiedById = userId;
-    this.taskRepo.save(task);
-    return this.taskRepo.softRemove(task);
+    await this.taskRepo.save(task);
+    return await this.taskRepo.softRemove(task);
   }
 }

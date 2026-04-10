@@ -19,9 +19,7 @@ export class UsersService {
       .addSelect('user.username', 'username')
       .addSelect('user.createdAt', 'createdAt')
       .addSelect('role.roleName', 'roleName')
-      .addSelect('company.companyName', 'companyName')
-      .where('company.companyId = :id', { id })
-      .andWhere('role.roleName != :roleName', { roleName: 'ADMIN' })
-      .getRawMany();
+      .where('company.companyId = :id', {id})
+      .orderBy('user.userId').getRawMany();
   }
 }
