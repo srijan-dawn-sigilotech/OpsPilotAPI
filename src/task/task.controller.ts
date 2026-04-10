@@ -31,6 +31,13 @@ export class TaskController {
     return this.taskService.filter(filter, userId);
   }
 
+  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
+  @Get('my-tasks')
+  @ApiOperation({ summary: 'Fetch all Tasks Assigned to Current User (My Tasks Section is Available for all Users)' })
+  getAssignedTasks(@CurrentUser() userId: number) {
+    return this.taskService.getAssignedTasks(userId);
+  }
+
   @Get(':taskId')
   @ApiOperation({ summary: 'Get a Single Task by Task ID' })
   findOne(@Param('taskId', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
@@ -45,6 +52,7 @@ export class TaskController {
   }
 
   @Patch(':id/status')
+  @ApiOperation({ summary: 'Update Status of a Task And Dependent Tasks will Automatically get Unlocked' })
   updateStatus(
     @Param('id', ParseIntPipe) taskId: number,
     @Query('status') status: TaskStatusEnum,
@@ -54,6 +62,7 @@ export class TaskController {
   }
 
   @Get(':id/dependents')
+  @ApiOperation({ summary: 'Fetch all Tasks Which are Dependent on taskId' })
   getDependents(@Param('id', ParseIntPipe) taskId: number) {
     return this.taskService.getDependents(taskId);
   }

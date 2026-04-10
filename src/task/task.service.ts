@@ -124,6 +124,13 @@ export class TaskService {
     return qb.orderBy('task.taskId', 'ASC').getMany();
   }
 
+  async getAssignedTasks(userId: number) {
+    return await this.taskRepo.find({
+      where: { assignedToId: userId, isDeleted: false },
+      order: { taskId: 'ASC' },
+    });
+  }
+
   async findOne(taskId: number, userId: number) {
     const task = await this.taskRepo.findOne({
       where: { taskId, createdById: userId, isDeleted: false }
@@ -290,7 +297,6 @@ export class TaskService {
   async getDependents(taskId: number) {
     return await this.taskRepo.find({
       where: { dependencyTaskId: taskId, isDeleted: false },
-      relations: ['dependency'],
       order: { taskId: 'ASC' },
     });
   }
