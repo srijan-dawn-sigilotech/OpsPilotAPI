@@ -1,6 +1,6 @@
-import { Controller, Get, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { Controller, UseGuards, Get, Query, ParseIntPipe } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { UsersService } from './users.service';
-import { ApiParam, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
@@ -13,10 +13,9 @@ import { RolesGuard } from '@/auth/roles.guard';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Get('getUsersByCompanyId/:id')
-  @ApiParam({ name: 'id', type: Number, description: 'Company ID' })
-  @ApiOperation({ summary: 'Fetch all users Belonging to this Company ID (Admin Only)' })
-  getUsersByCompanyId(@Param('id', ParseIntPipe) id: number) {
-    return this.usersService.getUsersByCompanyId(id);
+  @Get()
+  @ApiOperation({ summary: 'Fetch all Users Belonging to this Company ID (User Onboarding Page + Assigned To List)' })
+  getUsersByCompanyId(@Query('companyId', ParseIntPipe) companyId: number) {
+    return this.usersService.getUsersByCompanyId(companyId);
   }
 }

@@ -65,9 +65,9 @@ export class GateService {
     return qb.orderBy('gate.gateId', 'ASC').getMany();
   }
 
-  async findOne(id: number, userId: number) {
+  async findOne(gateId: number, userId: number) {
     const gate = await this.gateRepo.findOne({
-      where: { gateId: id, createdById: userId, isDeleted: false },
+      where: { gateId, createdById: userId, isDeleted: false }
     });
 
     if (!gate) {
@@ -76,8 +76,8 @@ export class GateService {
     return gate;
   }
 
-  async update(id: number, updateGateDto: UpdateGateDto, userId: number) {
-    const gate = await this.findOne(id, userId);
+  async update(gateId: number, updateGateDto: UpdateGateDto, userId: number) {
+    const gate = await this.findOne(gateId, userId);
 
     if (updateGateDto.stageId) {
       const stage = await this.stageRepo.findOne({
@@ -112,8 +112,8 @@ export class GateService {
     return await this.gateRepo.save(gate);
   }
 
-  async remove(id: number, userId: number) {
-    const gate = await this.findOne(id, userId);
+  async remove(gateId: number, userId: number) {
+    const gate = await this.findOne(gateId, userId);
     gate.modifiedById = userId;
     gate.isDeleted = true;
     await this.gateRepo.save(gate);

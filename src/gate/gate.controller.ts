@@ -30,21 +30,21 @@ export class GateController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Fetch a Single Gate by Gate ID' })
-  findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() userId: number) {
-    return this.gateService.findOne(+id, userId);
+  @ApiOperation({ summary: 'Fetch a Single Gate by ID' })
+  findOne(@Param('id', ParseIntPipe) gateId: number, @CurrentUser() userId: number) {
+    return this.gateService.findOne(gateId, userId);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update a Gate by ID'})
-  update(@Param('id', ParseIntPipe) id: number, 
+  update(@Param('id', ParseIntPipe) gateId: number, 
   @Body() updateGateDto: UpdateGateDto, @CurrentUser() userId: number) {
-    return this.gateService.update(+id, updateGateDto, userId);
+    return this.gateService.update(gateId, updateGateDto, userId);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Soft Delete a Gate by ID' })
-  remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() userId: number) {
-    return this.gateService.remove(+id, userId);
+  remove(@Param('id', ParseIntPipe) gateId: number, @CurrentUser() userId: number) {
+    return this.gateService.remove(gateId, userId);
   }
 }

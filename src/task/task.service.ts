@@ -124,9 +124,90 @@ export class TaskService {
     return qb.orderBy('task.taskId', 'ASC').getMany();
   }
 
-  async getAssignedTasks(userId: number) {
+  async getAssignedTasks(userId: number, taskStatus?: string) {
     return await this.taskRepo.find({
-      where: { assignedToId: userId, isDeleted: false },
+      where: { assignedToId: userId, isDeleted: false,
+        ...(taskStatus && { taskStatus: {
+          statusName: taskStatus.toUpperCase()
+        }})
+       }, order: { taskId: 'ASC' },
+    });
+  }
+
+  async changeStatus(taskId: number, status: TaskStatusEnum, userId: number) {
+    const task = await this.taskRepo.findOne({
+      where: { taskId, isDeleted: false },
+    });
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+
+    const statusEntity = await this.statusRepo.findOne({
+      where: { statusName: status },
+    });
+    if (!statusEntity) {
+      throw new NotFoundException('Task status not found');
+    }
+
+    if (task.dependencyTaskId && 
+      task.taskStatus.statusName === TaskStatusEnum.NOT_STARTED
+    ) {
+      throw new BadRequestException(
+        'Cannot change status of a dependent task before its predecessor is completed'
+      );
+    }
+
+    task.taskStatus = statusEntity;
+    task.modifiedById = userId;
+    await this.taskRepo.save(task);
+
+    const dependents = await this.taskRepo.find({
+      where: { dependencyTaskId: taskId, isDeleted: false },
+    });
+
+    for (const t of dependents) {
+      if (t.taskStatus?.statusName !== TaskStatusEnum.NOT_STARTED) continue;
+      let unlock = false;
+      const type = t.dependency?.dependencyName;
+
+      switch (type) {
+        case TaskDependencyEnum.FINISH_TO_START:
+          if (
+            status === TaskStatusEnum.DONE ||
+            status === TaskStatusEnum.SKIPPED
+          ) {
+            unlock = true;
+          }
+          break;
+
+        case TaskDependencyEnum.START_TO_START:
+          if (status === TaskStatusEnum.IN_PROGRESS) {
+            unlock = true;
+          }
+          break;
+      }
+
+      if (unlock) {
+        const readyStatus = await this.statusRepo.findOne({
+          where: { statusName: TaskStatusEnum.READY },
+        });
+        if (!readyStatus) {
+          throw new NotFoundException('Task status not found');
+        }
+
+        t.taskStatus = readyStatus;
+        t.taskStatusId = readyStatus.statusId;
+        const savedTask = await this.taskRepo.save(t);
+        return { currentTask: task, dependentTask: savedTask };
+      }
+    }
+
+    return task;
+  }
+
+  async getDependents(taskId: number) {
+    return await this.taskRepo.find({
+      where: { dependencyTaskId: taskId, isDeleted: false },
       order: { taskId: 'ASC' },
     });
   }
@@ -219,84 +300,6 @@ export class TaskService {
     });
 
     return await this.taskRepo.save(task);
-  }
-
-  async updateStatus(taskId: number, status: TaskStatusEnum) {
-    const task = await this.taskRepo.findOne({
-      where: { taskId, isDeleted: false },
-    });
-    if (!task) {
-      throw new NotFoundException('Task not found');
-    }
-
-    const statusEntity = await this.statusRepo.findOne({
-      where: { statusName: status },
-    });
-    if (!statusEntity) {
-      throw new NotFoundException('Task status not found');
-    }
-
-    if (task.dependencyTaskId && 
-      task.taskStatus.statusName === TaskStatusEnum.NOT_STARTED
-    ) {
-      throw new BadRequestException(
-        'Cannot change status of a dependent task before its predecessor is completed'
-      );
-    }
-
-    task.taskStatus = statusEntity;
-    task.taskStatusId = statusEntity.statusId;
-    await this.taskRepo.save(task);
-
-    const dependents = await this.taskRepo.find({
-      where: { dependencyTaskId: taskId, isDeleted: false },
-    });
-
-    for (const t of dependents) {
-      if (t.taskStatus?.statusName !== TaskStatusEnum.NOT_STARTED) continue;
-      let unlock = false;
-      const type = t.dependency?.dependencyName;
-
-      switch (type) {
-        case TaskDependencyEnum.FINISH_TO_START:
-          if (
-            status === TaskStatusEnum.DONE ||
-            status === TaskStatusEnum.SKIPPED
-          ) {
-            unlock = true;
-          }
-          break;
-
-        case TaskDependencyEnum.START_TO_START:
-          if (status === TaskStatusEnum.IN_PROGRESS) {
-            unlock = true;
-          }
-          break;
-      }
-
-      if (unlock) {
-        const readyStatus = await this.statusRepo.findOne({
-          where: { statusName: TaskStatusEnum.READY },
-        });
-        if (!readyStatus) {
-          throw new NotFoundException('Task status not found');
-        }
-
-        t.taskStatus = readyStatus;
-        t.taskStatusId = readyStatus.statusId;
-        const savedTask = await this.taskRepo.save(t);
-        return { currentTask: task, dependentTask: savedTask };
-      }
-    }
-
-    return task;
-  }
-
-  async getDependents(taskId: number) {
-    return await this.taskRepo.find({
-      where: { dependencyTaskId: taskId, isDeleted: false },
-      order: { taskId: 'ASC' },
-    });
   }
 
   async remove(taskId: number, userId: number) {

@@ -3,7 +3,7 @@ import { Transform } from 'class-transformer';
 import { IsEnum, IsNumber } from 'class-validator';
 import { RunbookStatusEnum } from '@/enums/runbook-status.enum';
 
-export class ChangeStatusDto {
+export class ChangeRunbookStatusDto {
     @IsNumber()
     runbookId: number;
 

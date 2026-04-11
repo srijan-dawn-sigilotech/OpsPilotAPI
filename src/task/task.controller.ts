@@ -8,11 +8,12 @@ import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RolesGuard } from '@/auth/roles.guard';
 import { RoleEnum } from '@/enums/role.enum';
-import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { CurrentUser } from '@/auth/current-user.decorator';
 import { TaskStatusEnum } from '@/enums/task-status.enum';
+import { ChangeTaskStatusDto } from './dto/change-task-status.dto';
 
-@Controller('task')
+@Controller('tasks')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER)
@@ -25,7 +26,7 @@ export class TaskController {
     return this.taskService.create(dto, userId);
   }
 
-  @Get('filter')
+  @Get()
   @ApiOperation({ summary: 'Get All Tasks With Optional Filters' })
   filter(@Query() filter: FilterTaskDto, @CurrentUser() userId: number) {
     return this.taskService.filter(filter, userId);
@@ -33,32 +34,17 @@ export class TaskController {
 
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
   @Get('my-tasks')
+  @ApiQuery({ name: 'status', required: false })
   @ApiOperation({ summary: 'Fetch all Tasks Assigned to Current User (My Tasks Section is Available for all Users)' })
-  getAssignedTasks(@CurrentUser() userId: number) {
-    return this.taskService.getAssignedTasks(userId);
+  getAssignedTasks(@CurrentUser() userId: number, @Query('status') taskStatus?: string) {
+    return this.taskService.getAssignedTasks(userId, taskStatus);
   }
 
-  @Get(':taskId')
-  @ApiOperation({ summary: 'Get a Single Task by Task ID' })
-  findOne(@Param('taskId', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
-    return this.taskService.findOne(taskId, userId);
-  }
-
-  @Put(':taskId')
-  @ApiOperation({ summary: 'Update a Task by ID' })
-  update(@Param('taskId', ParseIntPipe) taskId: number,
-    @Body() dto: UpdateTaskDto, @CurrentUser() userId: number) {
-    return this.taskService.update(taskId, dto, userId);
-  }
-
-  @Patch(':id/status')
+  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
+  @Patch('status')
   @ApiOperation({ summary: 'Update Status of a Task And Dependent Tasks will Automatically get Unlocked' })
-  updateStatus(
-    @Param('id', ParseIntPipe) taskId: number,
-    @Query('status') status: TaskStatusEnum,
-  ) {
-    return this.taskService.updateStatus(taskId,
-      status.toUpperCase() as TaskStatusEnum);
+  changeStatus(@Body() dto: ChangeTaskStatusDto, @CurrentUser() userId: number) {
+    return this.taskService.changeStatus(dto.taskId, dto.status, userId);
   }
 
   @Get(':id/dependents')
@@ -67,9 +53,22 @@ export class TaskController {
     return this.taskService.getDependents(taskId);
   }
 
-  @Delete(':taskId')
+  @Get(':id')
+  @ApiOperation({ summary: 'Fetch a Single Task by ID' })
+  findOne(@Param('id', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
+    return this.taskService.findOne(taskId, userId);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update a Task by ID' })
+  update(@Param('id', ParseIntPipe) taskId: number,
+    @Body() dto: UpdateTaskDto, @CurrentUser() userId: number) {
+    return this.taskService.update(taskId, dto, userId);
+  }
+
+  @Delete(':id')
   @ApiOperation({ summary: 'Soft Delete a Task by ID' })
-  remove(@Param('taskId', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
+  remove(@Param('id', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
     return this.taskService.remove(taskId, userId);
   }
 }
