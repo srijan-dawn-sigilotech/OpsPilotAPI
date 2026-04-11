@@ -8,7 +8,8 @@ import { RolesGuard } from '@/auth/roles.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
 import { CurrentUser } from '@/auth/current-user.decorator';
-import { RunbookStatusEnum } from '@/enums/runbook-status.enum';
+import { ScheduleUpcomingDto } from './dto/schedule-upcoming.dto';
+import { ChangeStatusDto } from './dto/change-status.dto';
 
 @Controller('runbook')
 @ApiBearerAuth()
@@ -21,6 +22,18 @@ export class RunbookController {
   @ApiOperation({ summary: 'Create a new Runbook' })
   create(@Body() dto: CreateRunbookDto, @CurrentUser() userId: number) {
     return this.runbookService.create(dto, userId);
+  }
+
+  @Post('schedule')
+  @ApiOperation({ summary: 'Schedule a Runbook (READY → UPCOMING)' })
+  scheduleRunbook(@Body() dto: ScheduleUpcomingDto, @CurrentUser() userId: number) {
+    return this.runbookService.scheduleRunbook(dto.runbookId, dto.startDate, userId);
+  }
+
+  @Patch('status')
+  @ApiOperation({ summary: 'Change Runbook Status' })
+  changeStatus(@Body() dto: ChangeStatusDto, @CurrentUser() userId: number) {
+    return this.runbookService.changeStatus(dto.runbookId, dto.status, userId);
   }
 
   @Get('countRunbooksByStatus')
@@ -40,13 +53,6 @@ export class RunbookController {
   @ApiOperation({ summary: 'Read a Single Runbook Through Runbook Id' })
   findOne(@Param('runbookId', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
     return this.runbookService.findOne(runbookId, userId);
-  }
-
-  @Patch(':id/status')
-  @ApiOperation({ summary: 'Change Runbook Status' })
-  changeStatus(@Param('id', ParseIntPipe) runbookId: number, 
-    @Query('newStatus') newStatus: RunbookStatusEnum, @CurrentUser() userId: number) {
-    return this.runbookService.changeStatus(runbookId, newStatus, userId);
   }
 
   @Put(':runbookId')

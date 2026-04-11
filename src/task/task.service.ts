@@ -224,7 +224,6 @@ export class TaskService {
   async updateStatus(taskId: number, status: TaskStatusEnum) {
     const task = await this.taskRepo.findOne({
       where: { taskId, isDeleted: false },
-      relations: ['dependency'],
     });
     if (!task) {
       throw new NotFoundException('Task not found');
@@ -251,7 +250,6 @@ export class TaskService {
 
     const dependents = await this.taskRepo.find({
       where: { dependencyTaskId: taskId, isDeleted: false },
-      relations: ['dependency'],
     });
 
     for (const t of dependents) {
