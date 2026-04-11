@@ -8,6 +8,7 @@ import { RunbookStatus } from './entities/runbook-status.entity';
 import { RunbookStatusEnum } from '@/enums/runbook-status.enum';
 import { StageService } from '@/stage/stage.service';
 import { Stage } from '@/stage/entities/stage.entity';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class RunbookService {
@@ -29,7 +30,7 @@ export class RunbookService {
       where: { statusName: RunbookStatusEnum.DRAFT },
     });
     if (!status) {
-      throw new InternalServerErrorException('Runbook status not found');
+      throw new InternalServerErrorException('Runbook Status not Found');
     }
 
     const runbook = this.runbookRepo.create({
@@ -82,53 +83,101 @@ export class RunbookService {
     }
     return runbook;
   }
-async changeStatus(
-  runbookId: number,
-  newStatus: RunbookStatusEnum,
-  userId: number,
-) {
-  if (!Object.values(RunbookStatusEnum).includes(newStatus)) {
-    throw new BadRequestException('Invalid Status Enum');
+
+  async scheduleRunbook(runbookId: number, startDate: string, userId: number) {
+    const runbook = await this.findOne(runbookId, userId);
+    if (runbook.runbookStatus.statusName !== RunbookStatusEnum.READY) {
+      throw new BadRequestException('Only READY Runbooks can be Scheduled for Upcoming');
+    }
+
+    const date = new Date(startDate);
+    if (Number.isNaN(date.getTime())) {
+      throw new BadRequestException('Invalid Start Date');
+    }
+    if (date <= new Date()) {
+      return this.changeStatus(runbookId, RunbookStatusEnum.ACTIVE, userId);
+    }
+
+    const upcomingStatus = await this.runbookStatusRepo.findOne({
+      where: { statusName: RunbookStatusEnum.UPCOMING },
+    });
+    if (!upcomingStatus) {
+      throw new BadRequestException('UPCOMING Status Not Found');
+    }
+
+    runbook.startDate = date;
+    runbook.runbookStatus = upcomingStatus;
+    return await this.runbookRepo.save(runbook);
   }
 
-  const runbook = await this.runbookRepo.findOne({
-    where: { runbookId, isDeleted: false },
-    relations: ['runbookStatus'],
-  });
+  @Cron(CronExpression.EVERY_DAY_AT_8AM)
+  async activateUpcomingRunbooks() {
+    const activeStatus = await this.runbookStatusRepo.findOne({
+      where: { statusName: RunbookStatusEnum.ACTIVE } });
+    if (!activeStatus) {
+      throw new BadRequestException('Runbook Status not Found');
+    }
 
-  if (!runbook) {
-    throw new NotFoundException('Runbook not found');
+    const upcomingStatus = await this.runbookStatusRepo.findOne({
+      where: { statusName: RunbookStatusEnum.UPCOMING } });
+    if (!upcomingStatus) {
+      throw new BadRequestException('Runbook Status not Found');
+    }
+
+    const result = await this.runbookRepo.createQueryBuilder().update()
+      .set({ runbookStatusId: activeStatus.statusId })
+      .where('isDeleted = false').andWhere('startDate <= NOW()')
+      .andWhere('runbookStatusId = :upcomingId', {
+        upcomingId: upcomingStatus.statusId
+      }).execute();
+    return { updated: result.affected ?? 0 };
   }
 
-  const currentStatus = runbook.runbookStatus.statusName as RunbookStatusEnum;
-  const { DRAFT, READY, UPCOMING, ACTIVE, COMPLETED } = RunbookStatusEnum;
-  const transitions: Record<RunbookStatusEnum, RunbookStatusEnum[]> = {
-    [DRAFT]: [READY],
-    [READY]: [DRAFT, UPCOMING, ACTIVE],
-    [UPCOMING]: [READY, ACTIVE],
-    [ACTIVE]: [UPCOMING, READY, COMPLETED],
-    [COMPLETED]: [ACTIVE],
-  };
+  async changeStatus(runbookId: number, status: string, userId: number) {
+    const newStatus = status.toUpperCase() as RunbookStatusEnum;
+    if (!Object.values(RunbookStatusEnum).includes(newStatus)) {
+      throw new BadRequestException('Invalid Status Enum');
+    }
 
-  const allowed = transitions[currentStatus] || [];
-  if (!allowed.includes(newStatus)) {
-    throw new BadRequestException(
-      `Invalid transition: ${currentStatus} → ${newStatus}`,
-    );
+    const runbook = await this.runbookRepo.findOne({
+      where: { runbookId, isDeleted: false },
+      relations: ['runbookStatus'],
+    });
+    if (!runbook) {
+      throw new NotFoundException('Runbook not found');
+    }
+
+    const currentStatus = runbook.runbookStatus.statusName as RunbookStatusEnum;
+    const { DRAFT, READY, UPCOMING, ACTIVE, COMPLETED } = RunbookStatusEnum;
+    const transitions: Record<RunbookStatusEnum, RunbookStatusEnum[]> = {
+      [DRAFT]: [READY],
+      [READY]: [DRAFT, UPCOMING, ACTIVE],
+      [UPCOMING]: [READY, ACTIVE],
+      [ACTIVE]: [READY, COMPLETED],
+      [COMPLETED]: [],
+    };
+
+    const allowed = transitions[currentStatus] || [];
+    if (!allowed.includes(newStatus)) {
+      throw new BadRequestException(
+        `Invalid transition: ${currentStatus} → ${newStatus}`,
+      );
+    }
+
+    const targetStatus = await this.runbookStatusRepo.findOne({
+      where: { statusName: newStatus },
+    });
+    if (!targetStatus) {
+      throw new BadRequestException('Status not configured in DB');
+    }
+    if (targetStatus.statusName === RunbookStatusEnum.ACTIVE) {
+      runbook.startDate = new Date();
+    }
+
+    runbook.runbookStatus = targetStatus;
+    runbook.modifiedById = userId;
+    return this.runbookRepo.save(runbook);
   }
-
-  const targetStatus = await this.runbookStatusRepo.findOne({
-    where: { statusName: newStatus },
-  });
-  if (!targetStatus) {
-    throw new BadRequestException('Status not configured in DB');
-  }
-
-  runbook.runbookStatusId = targetStatus.statusId;
-  runbook.runbookStatus = targetStatus;
-  runbook.modifiedById = userId;
-  return this.runbookRepo.save(runbook);
-}
 
   async update(runbookId: number, dto: UpdateRunbookDto, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
