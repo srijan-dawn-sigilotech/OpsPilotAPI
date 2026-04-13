@@ -9,7 +9,7 @@ import { Roles } from '@/auth/roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
 import { CurrentUser } from '@/auth/current-user.decorator';
 
-@Controller('stage')
+@Controller('stages')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER)
@@ -22,33 +22,33 @@ export class StageController {
     return this.stageService.create(dto, userId);
   }
 
-  @Get('filter')
+  @Get()
   @ApiOperation({ summary: 'Get all Stages with Required runbookId & Optional Filters (stageStatus)' })
   @ApiQuery({ name: 'runbookId', type: Number, required: true })
-  @ApiQuery({ name: 'stageStatus', type: String, required: false })
+  @ApiQuery({ name: 'status', type: String, required: false })
   filter(@CurrentUser() userId: number,
     @Query('runbookId', ParseIntPipe) runbookId: number,
-    @Query('stageStatus') stageStatus?: string
+    @Query('status') stageStatus?: string
   ) {
     return this.stageService.filter(userId, runbookId, stageStatus);
   }
 
-  @Get(':stageId')
-  @ApiOperation({ summary: 'Get a Single Stage Through Stage ID' })
-  findOne(@Param('stageId', ParseIntPipe) stageId: number, @CurrentUser() userId: number) {
+  @Get(':id')
+  @ApiOperation({ summary: 'Fetch a Single Stage By ID' })
+  findOne(@Param('id', ParseIntPipe) stageId: number, @CurrentUser() userId: number) {
     return this.stageService.findOne(stageId, userId);
   }
 
-  @Put(':stageId')
+  @Put(':id')
   @ApiOperation({ summary: 'Update a Stage by ID' })
-  update(@Param('stageId', ParseIntPipe) stageId: number,
+  update(@Param('id', ParseIntPipe) stageId: number,
     @Body() dto: UpdateStageDto, @CurrentUser() userId: number) {
     return this.stageService.update(stageId, dto, userId);
   }
 
-  @Delete(':stageId')
+  @Delete(':id')
   @ApiOperation({ summary: 'Soft Delete a Stage by ID' })
-  remove(@Param('stageId', ParseIntPipe) stageId: number, @CurrentUser() userId: number) {
+  remove(@Param('id', ParseIntPipe) stageId: number, @CurrentUser() userId: number) {
     return this.stageService.remove(stageId, userId);
   }
 }

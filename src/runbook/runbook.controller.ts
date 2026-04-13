@@ -9,9 +9,9 @@ import { Roles } from '@/auth/roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
 import { CurrentUser } from '@/auth/current-user.decorator';
 import { ScheduleUpcomingDto } from './dto/schedule-upcoming.dto';
-import { ChangeStatusDto } from './dto/change-status.dto';
+import { ChangeRunbookStatusDto } from './dto/change-runbook-status.dto';
 
-@Controller('runbook')
+@Controller('runbooks')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER)
@@ -24,6 +24,13 @@ export class RunbookController {
     return this.runbookService.create(dto, userId);
   }
 
+  @Get()
+  @ApiOperation({ summary: 'Read all Runbooks Created by Current User (With statusId Filtration)' })
+  @ApiQuery({ name: 'status', required: false })
+  filter(@CurrentUser() userId: number, @Query('status') runbookStatus?: string) {
+    return this.runbookService.filter(userId, runbookStatus);
+  }
+
   @Post('schedule')
   @ApiOperation({ summary: 'Schedule a Runbook (READY → UPCOMING)' })
   scheduleRunbook(@Body() dto: ScheduleUpcomingDto, @CurrentUser() userId: number) {
@@ -32,39 +39,32 @@ export class RunbookController {
 
   @Patch('status')
   @ApiOperation({ summary: 'Change Runbook Status' })
-  changeStatus(@Body() dto: ChangeStatusDto, @CurrentUser() userId: number) {
+  changeStatus(@Body() dto: ChangeRunbookStatusDto, @CurrentUser() userId: number) {
     return this.runbookService.changeStatus(dto.runbookId, dto.status, userId);
   }
 
-  @Get('countRunbooksByStatus')
+  @Get('status-count')
   @ApiOperation({ summary: 'Get Task Count Grouped by Runbook and Status'})
   countRunbooksByStatus(@CurrentUser() userId: number) {
     return this.runbookService.countRunbooksByStatus(userId)
   }
 
-  @Get('filter')
-  @ApiOperation({ summary: 'Read all Runbooks Created by Current User (With statusId Filtration)' })
-  @ApiQuery({ name: 'runbookStatus', required: false })
-  filter(@CurrentUser() userId: number, @Query('runbookStatus') runbookStatus?: string) {
-    return this.runbookService.filter(userId, runbookStatus);
-  }
-
-  @Get(':runbookId')
-  @ApiOperation({ summary: 'Read a Single Runbook Through Runbook Id' })
-  findOne(@Param('runbookId', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+  @Get(':id')
+  @ApiOperation({ summary: 'Fetch a Single Runbook By ID' })
+  findOne(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
     return this.runbookService.findOne(runbookId, userId);
   }
 
-  @Put(':runbookId')
-  @ApiOperation({ summary: 'Update Runbook by Id' })
-  update(@Param('runbookId', ParseIntPipe) runbookId: number, 
+  @Put(':id')
+  @ApiOperation({ summary: 'Update a Runbook by ID' })
+  update(@Param('id', ParseIntPipe) runbookId: number, 
   @Body() dto: UpdateRunbookDto, @CurrentUser() userId: number) {
     return this.runbookService.update(runbookId, dto, userId);
   }
 
-  @Delete(':runbookId')
-  @ApiOperation({ summary: 'Soft Delete a Runbook' })
-  remove(@Param('runbookId', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+  @Delete(':id')
+  @ApiOperation({ summary: 'Soft Delete a Runbook by ID' })
+  remove(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
     return this.runbookService.remove(runbookId, userId);
   }
 }

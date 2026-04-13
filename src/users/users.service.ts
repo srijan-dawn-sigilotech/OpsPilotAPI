@@ -10,7 +10,7 @@ export class UsersService {
     private userRepo: Repository<User>
   ) {}
 
-  async getUsersByCompanyId(id: number) {
+  async getUsersByCompanyId(companyId: number) {
     return await this.userRepo.createQueryBuilder('user')
       .leftJoin('user.role', 'role')
       .leftJoin('user.company', 'company')
@@ -19,7 +19,7 @@ export class UsersService {
       .addSelect('user.username', 'username')
       .addSelect('user.createdAt', 'createdAt')
       .addSelect('role.roleName', 'roleName')
-      .where('company.companyId = :id', {id})
+      .where('company.companyId = :companyId', {companyId})
       .orderBy('user.userId').getRawMany();
   }
 }
