@@ -43,6 +43,24 @@ export class RunbookService {
     return await this.runbookRepo.save(runbook);
   }
 
+  async assignedRunbooks(userId: number, runbookStatus?: string) {
+    const qb = this.runbookRepo.createQueryBuilder('runbook')
+      .leftJoinAndSelect('runbook.runbookStatus', 'runbookStatus')
+      .leftJoinAndSelect('runbook.stages', 'stage')
+      .leftJoinAndSelect('stage.tasks', 'task')
+      .where('runbook.isDeleted = false')
+      .andWhere('task.assignedToId = :userId', { userId })
+      .orderBy('runbook.runbookId', 'ASC')
+      .distinct(true);
+
+    if (runbookStatus) {
+      qb.andWhere('UPPER(runbookStatus.statusName) = :status', {
+        status: runbookStatus.toUpperCase(),
+      });
+    }
+    return qb.getMany();
+  }
+
   async countRunbooksByStatus(userId: number) {
     const data = await this.runbookStatusRepo
       .createQueryBuilder('status')

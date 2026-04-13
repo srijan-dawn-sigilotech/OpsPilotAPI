@@ -124,14 +124,16 @@ export class TaskService {
     return qb.orderBy('task.taskId', 'ASC').getMany();
   }
 
-  async getAssignedTasks(userId: number, taskStatus?: string) {
-    return await this.taskRepo.find({
-      where: { assignedToId: userId, isDeleted: false,
-        ...(taskStatus && { taskStatus: {
-          statusName: taskStatus.toUpperCase()
-        }})
-       }, order: { taskId: 'ASC' },
-    });
+  async getAssignedTasks(runbookId: number, userId: number) {
+    return this.stageRepo.createQueryBuilder('stage')
+      .leftJoinAndSelect('stage.tasks', 'task')
+      .where('stage.runbookId = :runbookId', { runbookId })
+      .andWhere('stage.isDeleted = false')
+      .andWhere('task.assignedToId = :userId', { userId })
+      .andWhere('task.isDeleted = false')
+      .orderBy('stage.stageId', 'ASC')
+      .addOrderBy('task.taskId', 'ASC')
+      .getMany();
   }
 
   async changeStatus(taskId: number, status: TaskStatusEnum, userId: number) {

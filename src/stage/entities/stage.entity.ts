@@ -25,12 +25,6 @@ export class Stage {
   @Index('idx_stages_runbookId')
   runbookId: number;
 
-  @OneToMany(() => Task, (task) => task.stage, { cascade: ['soft-remove'] })
-  tasks: Task[];
-
-  @OneToMany(() => Gate, (gate) => gate.stage, { cascade: ['soft-remove'] })
-  gates: Gate[];
-
   @ManyToOne(() => StageStatus, (status) => status.stages, { eager: true })
   @JoinColumn({ name: 'stageStatusId' })
   stageStatus: StageStatus;
@@ -66,4 +60,10 @@ export class Stage {
 
   @DeleteDateColumn()
   deletedAt: Date;
+
+  @OneToMany(() => Task, (task) => task.stage, { cascade: ['soft-remove'] })
+  tasks: Task[];
+
+  @OneToMany(() => Gate, (gate) => gate.stage, { cascade: ['soft-remove'] })
+  gates: Gate[];
 }

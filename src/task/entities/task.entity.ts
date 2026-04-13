@@ -1,6 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, Index,
-  CreateDateColumn, UpdateDateColumn, DeleteDateColumn, 
-  OneToMany} from 'typeorm';
+  CreateDateColumn, UpdateDateColumn, DeleteDateColumn, OneToMany } from 'typeorm';
 import { Runbook } from '../../runbook/entities/runbook.entity';
 import { Stage } from '../../stage/entities/stage.entity';
 import { TaskStatus } from './task-status.entity';
