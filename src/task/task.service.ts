@@ -126,6 +126,7 @@ export class TaskService {
 
   async getAssignedTasks(runbookId: number, userId: number) {
     return this.stageRepo.createQueryBuilder('stage')
+      .leftJoinAndSelect('stage.runbook', 'runbook')
       .leftJoinAndSelect('stage.tasks', 'task')
       .where('stage.runbookId = :runbookId', { runbookId })
       .andWhere('stage.isDeleted = false')
