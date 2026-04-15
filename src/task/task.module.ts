@@ -7,10 +7,11 @@ import { TaskStatus } from './entities/task-status.entity';
 import { Dependency } from './entities/dependency.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { User } from '@/users/entities/user.entity';
+import { Runbook } from '@/runbook/entities/runbook.entity';
 
 @Module({
   imports: [TypeOrmModule.forFeature([
-    Task, TaskStatus, Dependency, Stage, User
+    User, Runbook, Stage, Task, TaskStatus, Dependency
   ])],
   controllers: [TaskController],
   providers: [TaskService],
