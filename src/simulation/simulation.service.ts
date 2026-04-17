@@ -1,0 +1,303 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { SimStatus, GateSimStatus } from '@/enums/simulation-status.enum';
+import { Gate } from '@/gate/entities/gate.entity';
+import { MailService } from '@/mail/mail.service';
+import { Runbook } from '@/runbook/entities/runbook.entity';
+import { Stage } from '@/stage/entities/stage.entity';
+import { Task } from '@/task/entities/task.entity';
+
+
+
+@Injectable()
+export class SimulationService {
+  constructor(
+    @InjectRepository(Runbook)
+    private readonly runbookRepo: Repository<Runbook>,
+
+    @InjectRepository(Stage)
+    private readonly stageRepo: Repository<Stage>,
+
+    @InjectRepository(Task)
+    private readonly taskRepo: Repository<Task>,
+
+    @InjectRepository(Gate)
+    private readonly gateRepo: Repository<Gate>,
+
+    private readonly mailService: MailService,
+  ) {}
+
+
+
+  async startSimulation(runbookId: number, userId: number) {
+    const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId });
+    if (!runbook) {
+      throw new BadRequestException('Runbook not found');
+    }
+
+    void (async () => {
+      await this.resetSimulation(runbookId, userId);
+
+      const firstStage = await this.stageRepo.findOne({
+        where: { runbookId }, order: { stageId: 'ASC' }
+      });
+
+      if (!firstStage) {
+        throw new BadRequestException('first stage not found')
+      }
+
+      await this.activateStage(firstStage.stageId);
+  })().catch(console.error);
+
+    runbook.isSimulating = true;
+    return await this.runbookRepo.save(runbook);
+  }
+
+
+
+  async resetSimulation(runbookId: number, userId: number) {
+    const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId });
+    if (!runbook) {
+      throw new BadRequestException('Runbook not found');
+    }
+
+    void (async () => {
+      await this.stageRepo.update({ runbookId }, { simStatus: SimStatus.LOCKED });
+
+      await this.taskRepo
+        .createQueryBuilder('task')
+        .update().set({
+          simStatus: SimStatus.LOCKED,
+          simFeedback: null,
+          simCompletedAt: null,
+        })
+        .where('runbookId = :runbookId', { runbookId })
+        .execute();
+
+      await this.gateRepo.update({ runbookId }, { simStatus: GateSimStatus.LOCKED });
+    })().catch(console.error);
+
+    runbook.isSimulating = false;
+    return await this.runbookRepo.save(runbook);
+  }
+
+
+
+  async activateStage(stageId: number) {
+    const stage = await this.stageRepo.findOneBy({ stageId });
+    if (!stage) {
+      throw new BadRequestException('stage not found');
+    }
+
+    stage.simStatus = SimStatus.ACTIVE;
+    await this.stageRepo.save(stage);
+
+    const tasks = await this.taskRepo.find({
+      where: { stageId },
+      relations: ['assignedTo', 'stage', 'runbook'],
+    });
+
+    for (const task of tasks) {
+      if (!task.dependencyTaskId) {
+        await this.sendTaskActivatedMail(task);
+      }
+    }
+  }
+
+
+
+  async sendTaskActivatedMail(task: Task) {
+    task.simStatus = SimStatus.ACTIVE;
+    await this.taskRepo.save(task);
+    if (!task.assignedTo) {
+      throw new BadRequestException(`no user is assigned to ${task.taskId} - ${task.taskName}`);
+    }
+
+    this.mailService.sendTaskActivatedMail({
+      taskName: task.taskName,
+      operatorName: task.assignedTo?.username,
+      mailTo: task.assignedTo?.email,
+      companyName: 'YourCompany',
+      runbookName: task.runbook?.runbookName,
+      stageName: task.stage?.stageName,
+    });
+  }
+
+
+
+  async nextStage(currentStageId: number) {
+    const currentStage = await this.stageRepo.findOneBy({ stageId: currentStageId });
+    if (!currentStage) {
+      throw new BadRequestException('current stage not found');
+    }
+
+    const nextStage = await this.stageRepo.createQueryBuilder('stage')
+      .where('stage.runbookId = :runbookId', { runbookId: currentStage.runbookId })
+      .andWhere('stage.stageId > :id', { id: currentStageId })
+      .orderBy('stage.stageId', 'ASC').getOne();
+
+    if (!nextStage) return;
+    await this.activateStage(nextStage.stageId);
+  }
+
+
+
+  async completeTask(taskId: number, feedback: string, userId: number) {
+    const task = await this.taskRepo.findOneBy({ taskId, assignedToId: userId });
+    if (!task) {
+      throw new BadRequestException('task not found');
+    }
+    if (task.simStatus !== SimStatus.ACTIVE) return;
+
+    task.simStatus = SimStatus.DONE;
+    task.simFeedback = feedback;
+    task.simCompletedAt = new Date();
+    const completedTask = await this.taskRepo.save(task);
+
+    void (async () => {
+      await this.unlockDependents(taskId);
+      await this.recalculateStage(task.stageId);
+    })().catch(console.error);
+
+    return completedTask;
+  }
+
+
+
+  async unlockDependents(taskId: number) {
+    const dependents = await this.taskRepo.find({
+      where: { dependencyTaskId: taskId },
+      relations: ['assignedTo', 'stage', 'runbook'],
+    });
+
+    for (const task of dependents) {
+      if (task.simStatus === SimStatus.LOCKED) {
+        await this.sendTaskActivatedMail(task);
+      }
+    }
+  }
+
+
+
+  async recalculateStage(stageId: number) {
+    const tasks = await this.taskRepo.find({ where: { stageId } });
+    const allDone = tasks.every(t => t.simStatus === SimStatus.DONE);
+    if (!allDone) return;
+
+    const gates = await this.gateRepo.find({
+      where: { stageId },
+      relations: ['assignedTo', 'stage', 'runbook'],
+    });
+
+    if (!gates.length) {
+      await this.stageRepo.update(stageId, { simStatus: SimStatus.DONE });
+
+      const stage = await this.stageRepo.findOneBy({ stageId });
+      if (!stage) {
+        throw new BadRequestException('stage not found');
+      }
+
+      await this.nextStage(stageId);
+      await this.checkSimulationEnd(stage.runbookId);
+      return;
+    }
+
+    for (const gate of gates) {
+      if (gate.simStatus === GateSimStatus.LOCKED) {
+        gate.simStatus = GateSimStatus.ACTIVE;
+        await this.gateRepo.save(gate);
+
+        if (gate.assignedTo?.email) {
+          this.mailService.sendTaskActivatedMail({
+            operatorName: gate.assignedTo.username,
+            mailTo: gate.assignedTo.email,
+            companyName: 'YourCompany',
+            runbookName: gate.runbook?.runbookName,
+            stageName: gate.stage?.stageName,
+            taskName: gate.gateName,
+          });
+        }
+      }
+    }
+  }
+
+
+
+  async updateGate(gateId: number, status: GateSimStatus, userId: number) {
+    const gate = await this.gateRepo.findOneBy({ gateId, assignedToId: userId });
+    if (!gate) {
+      throw new BadRequestException('gate not found');
+    }
+
+    if (gate.simStatus !== GateSimStatus.ACTIVE) return;
+    gate.simStatus = status;
+    const completedGate = await this.gateRepo.save(gate);
+
+    void (async () => {
+      const stageId = gate.stageId;
+      const gates = await this.gateRepo.find({ where: { stageId } });
+
+      const allResponded = gates.every(g =>
+        g.simStatus === GateSimStatus.APPROVE ||
+        g.simStatus === GateSimStatus.REJECT
+      );
+      if (!allResponded) return;
+
+      await this.stageRepo.update(stageId, { simStatus: SimStatus.DONE });
+      await this.nextStage(stageId);
+      await this.checkSimulationEnd(gate.runbookId);
+    })().catch(console.error);
+
+    return completedGate;
+  }
+
+
+  async checkSimulationEnd(runbookId: number) {
+    const stages = await this.stageRepo.find({ where: { runbookId } });
+    const allDone = stages.every(s => s.simStatus === SimStatus.DONE);
+    if (allDone) {
+      await this.runbookRepo.update(runbookId, { isSimulating: false });
+    }
+  }
+
+
+
+  async getSimulation(runbookId: number, userId: number) {
+    return await this.runbookRepo.createQueryBuilder('runbook')
+      .leftJoinAndSelect('runbook.stages', 'stage')
+      .leftJoinAndSelect('stage.tasks', 'task')
+      .leftJoinAndSelect('stage.gates', 'gate')
+      .leftJoinAndSelect('task.dependency', 'dependency')
+      .leftJoin('task.assignedTo', 'taskUser')
+      .leftJoin('gate.assignedTo', 'gateUser')
+
+      .where('runbook.runbookId = :runbookId', { runbookId })
+      .andWhere('runbook.createdById = :userId', { userId })
+      .addSelect(['taskUser.userId', 'taskUser.username', 'gateUser.userId', 'gateUser.username'])
+      .orderBy('stage.stageId', 'ASC').addOrderBy('task.taskId', 'ASC')
+      .addOrderBy('gate.gateId', 'ASC').getOne();
+  }
+
+
+
+  async getOperatorSimulation(userId: number) {
+    return await this.runbookRepo.createQueryBuilder('runbook')
+
+      .leftJoinAndSelect('runbook.stages', 'stage')
+      .leftJoinAndSelect('stage.tasks', 'task',
+        'task.assignedToId = :userId', { userId })
+      .leftJoinAndSelect('stage.gates', 'gate',
+        'gate.assignedToId = :userId', { userId })
+      .leftJoin('runbook.createdBy', 'creator')
+
+      .where('runbook.isSimulating = true')
+      .andWhere(`(task.taskId IS NOT NULL OR gate.gateId IS NOT NULL)`)
+      .addSelect([ 'creator.userId', 'creator.username' ])
+
+      .orderBy('runbook.runbookId', 'ASC')
+      .addOrderBy('stage.stageId', 'ASC')
+      .addOrderBy('task.taskId', 'ASC')
+      .addOrderBy('gate.gateId', 'ASC').getMany();
+  }
+}

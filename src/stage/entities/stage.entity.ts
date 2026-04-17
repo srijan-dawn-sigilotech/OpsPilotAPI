@@ -5,6 +5,7 @@ import { StageStatus } from './stage-status.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
+import { SimStatus } from '@/enums/simulation-status.enum';
 
 @Entity('stages')
 export class Stage {
@@ -25,12 +26,6 @@ export class Stage {
   @Index('idx_stages_runbookId')
   runbookId: number;
 
-  @OneToMany(() => Task, (task) => task.stage, { cascade: ['soft-remove'] })
-  tasks: Task[];
-
-  @OneToMany(() => Gate, (gate) => gate.stage, { cascade: ['soft-remove'] })
-  gates: Gate[];
-
   @ManyToOne(() => StageStatus, (status) => status.stages, { eager: true })
   @JoinColumn({ name: 'stageStatusId' })
   stageStatus: StageStatus;
@@ -38,6 +33,9 @@ export class Stage {
   @Column()
   @Index('idx_stages_stageStatusId')
   stageStatusId: number;
+
+  @Column({ type: 'enum', enum: SimStatus, default: SimStatus.LOCKED })
+  simStatus: SimStatus;
 
   @ManyToOne(() => User, (user) => user.stages)
   @JoinColumn({ name: 'createdById' })
@@ -66,4 +64,10 @@ export class Stage {
 
   @DeleteDateColumn()
   deletedAt: Date;
+
+  @OneToMany(() => Task, (task) => task.stage, { cascade: ['soft-remove'] })
+  tasks: Task[];
+
+  @OneToMany(() => Gate, (gate) => gate.stage, { cascade: ['soft-remove'] })
+  gates: Gate[];
 }

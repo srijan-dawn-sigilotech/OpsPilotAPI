@@ -31,6 +31,14 @@ export class RunbookController {
     return this.runbookService.filter(userId, runbookStatus);
   }
 
+  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
+  @Get('assigned-runbooks')
+  @ApiOperation({ summary: 'Fetch all Runbooks Assigned to a User (also for Operator)' })
+  @ApiQuery({ name: 'status', required: false })
+  assignedRunbooks(@CurrentUser() userId: number, @Query('status') runbookStatus?: string) {
+    return this.runbookService.assignedRunbooks(userId, runbookStatus);
+  }
+
   @Post('schedule')
   @ApiOperation({ summary: 'Schedule a Runbook (READY → UPCOMING)' })
   scheduleRunbook(@Body() dto: ScheduleUpcomingDto, @CurrentUser() userId: number) {

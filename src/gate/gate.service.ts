@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateGateDto } from './dto/create-gate.dto';
@@ -65,11 +65,8 @@ export class GateService {
     return qb.orderBy('gate.gateId', 'ASC').getMany();
   }
 
-  async findOne(gateId: number, userId: number) {
-    const gate = await this.gateRepo.findOne({
-      where: { gateId, createdById: userId, isDeleted: false }
-    });
-
+  async findOne(gateId: number) {
+    const gate = await this.gateRepo.findOneBy({ gateId });
     if (!gate) {
       throw new NotFoundException('Gate not found');
     }
@@ -77,7 +74,10 @@ export class GateService {
   }
 
   async update(gateId: number, updateGateDto: UpdateGateDto, userId: number) {
-    const gate = await this.findOne(gateId, userId);
+    const gate = await this.findOne(gateId);
+    if (gate.createdById !== userId) {
+      throw new UnauthorizedException('You did not create this gate.')
+    }
 
     if (updateGateDto.stageId) {
       const stage = await this.stageRepo.findOne({
@@ -113,7 +113,11 @@ export class GateService {
   }
 
   async remove(gateId: number, userId: number) {
-    const gate = await this.findOne(gateId, userId);
+    const gate = await this.findOne(gateId);
+    if (gate.createdById !== userId) {
+      throw new UnauthorizedException('You did not create this gate.')
+    }
+
     gate.modifiedById = userId;
     gate.isDeleted = true;
     await this.gateRepo.save(gate);

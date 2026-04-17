@@ -8,9 +8,8 @@ import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RolesGuard } from '@/auth/roles.guard';
 import { RoleEnum } from '@/enums/role.enum';
-import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '@/auth/current-user.decorator';
-import { TaskStatusEnum } from '@/enums/task-status.enum';
 import { ChangeTaskStatusDto } from './dto/change-task-status.dto';
 
 @Controller('tasks')
@@ -34,10 +33,9 @@ export class TaskController {
 
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
   @Get('my-tasks')
-  @ApiQuery({ name: 'status', required: false })
   @ApiOperation({ summary: 'Fetch all Tasks Assigned to Current User (My Tasks Section is Available for all Users)' })
-  getAssignedTasks(@CurrentUser() userId: number, @Query('status') taskStatus?: string) {
-    return this.taskService.getAssignedTasks(userId, taskStatus);
+  getAssignedTasks(@Query('runbookId') runbookId: number, @CurrentUser() userId: number) {
+    return this.taskService.getAssignedTasks(runbookId, userId);
   }
 
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
@@ -45,6 +43,12 @@ export class TaskController {
   @ApiOperation({ summary: 'Update Status of a Task And Dependent Tasks will Automatically get Unlocked' })
   changeStatus(@Body() dto: ChangeTaskStatusDto, @CurrentUser() userId: number) {
     return this.taskService.changeStatus(dto.taskId, dto.status, userId);
+  }
+
+  @Get(':id/dependency-options')
+  @ApiOperation({ summary: 'Fetch all the Valid (Acyclic) + Invalid (Cyclic) Dependency Task Options' })
+  getDependencyOptions(@Param('id', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
+    return this.taskService.getDependencyOptions(taskId, userId);
   }
 
   @Get(':id/dependents')
@@ -55,8 +59,8 @@ export class TaskController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Fetch a Single Task by ID' })
-  findOne(@Param('id', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
-    return this.taskService.findOne(taskId, userId);
+  findOne(@Param('id', ParseIntPipe) taskId: number) {
+    return this.taskService.findOne(taskId);
   }
 
   @Put(':id')
