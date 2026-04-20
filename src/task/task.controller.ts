@@ -34,10 +34,9 @@ export class TaskController {
 
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
   @Get('my-tasks')
-  @ApiQuery({ name: 'status', required: false })
   @ApiOperation({ summary: 'Fetch all Tasks Assigned to Current User (My Tasks Section is Available for all Users)' })
-  getAssignedTasks(@CurrentUser() userId: number, @Query('status') taskStatus?: string) {
-    return this.taskService.getAssignedTasks(userId, taskStatus);
+  getAssignedTasks(@Query('runbookId') runbookId: number, @CurrentUser() userId: number) {
+    return this.taskService.getAssignedTasks(runbookId, userId);
   }
 
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)

@@ -11,6 +11,7 @@ import { TaskStatusEnum } from '@/enums/task-status.enum';
 import { User } from '@/users/entities/user.entity';
 import { Dependency } from './entities/dependency.entity';
 import { TaskDependencyEnum } from '@/enums/task-dependency.enum';
+import { Runbook } from '@/runbook/entities/runbook.entity';
 
 @Injectable()
 export class TaskService {
@@ -20,6 +21,9 @@ export class TaskService {
 
     @InjectRepository(Stage)
     private readonly stageRepo: Repository<Stage>,
+
+    @InjectRepository(Runbook)
+    private readonly runbookRepo: Repository<Runbook>,
 
     @InjectRepository(TaskStatus)
     private readonly statusRepo: Repository<TaskStatus>,
@@ -124,14 +128,18 @@ export class TaskService {
     return qb.orderBy('task.taskId', 'ASC').getMany();
   }
 
-  async getAssignedTasks(userId: number, taskStatus?: string) {
-    return await this.taskRepo.find({
-      where: { assignedToId: userId, isDeleted: false,
-        ...(taskStatus && { taskStatus: {
-          statusName: taskStatus.toUpperCase()
-        }})
-       }, order: { taskId: 'ASC' },
-    });
+  async getAssignedTasks(runbookId: number, userId: number) {
+    return this.runbookRepo.createQueryBuilder('runbook')
+      .leftJoinAndSelect('runbook.runbookStatus', 'runbookStatus')
+      .leftJoinAndSelect('runbook.stages', 'stage')
+      .leftJoinAndSelect('stage.stageStatus', 'stageStatus')
+      .leftJoinAndSelect('stage.tasks', 'task')
+      .leftJoinAndSelect('task.taskStatus', 'taskStatus')
+      .leftJoinAndSelect('task.dependency', 'taskDependency')
+      .where('runbook.runbookId = :runbookId', { runbookId })
+      .andWhere('task.assignedToId = :userId', { userId })
+      .orderBy('stage.stageId', 'ASC')
+      .addOrderBy('task.taskId', 'ASC').getOne();
   }
 
   async changeStatus(taskId: number, status: TaskStatusEnum, userId: number) {
