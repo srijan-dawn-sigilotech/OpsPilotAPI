@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -70,7 +70,7 @@ export class TaskService {
         throw new NotFoundException('Dependency not found');
       }
 
-      if(!dto.dependencyTaskId) {
+      if (!dto.dependencyTaskId) {
         throw new BadRequestException('dependencyTaskId is required when dependency is set')
       }
       dependencyTask = await this.taskRepo.findOne({
@@ -130,16 +130,21 @@ export class TaskService {
 
   async getAssignedTasks(runbookId: number, userId: number) {
     return this.runbookRepo.createQueryBuilder('runbook')
+      .where('runbook.runbookId = :runbookId', { runbookId })
       .leftJoinAndSelect('runbook.runbookStatus', 'runbookStatus')
       .leftJoinAndSelect('runbook.stages', 'stage')
       .leftJoinAndSelect('stage.stageStatus', 'stageStatus')
-      .leftJoinAndSelect('stage.tasks', 'task')
+
+      .leftJoinAndSelect('stage.tasks', 'task',
+        'task.assignedToId = :userId', { userId })
       .leftJoinAndSelect('task.taskStatus', 'taskStatus')
       .leftJoinAndSelect('task.dependency', 'taskDependency')
-      .where('runbook.runbookId = :runbookId', { runbookId })
-      .andWhere('task.assignedToId = :userId', { userId })
+      .leftJoinAndSelect('stage.gates', 'gate',
+        'gate.assignedToId = :userId', { userId })
+
       .orderBy('stage.stageId', 'ASC')
-      .addOrderBy('task.taskId', 'ASC').getOne();
+      .addOrderBy('task.taskId', 'ASC')
+      .addOrderBy('gate.gateId', 'ASC').getOne();
   }
 
   async changeStatus(taskId: number, status: TaskStatusEnum, userId: number) {
@@ -157,7 +162,7 @@ export class TaskService {
       throw new NotFoundException('Task status not found');
     }
 
-    if (task.dependencyTaskId && 
+    if (task.dependencyTaskId &&
       task.taskStatus.statusName === TaskStatusEnum.NOT_STARTED
     ) {
       throw new BadRequestException(
@@ -169,10 +174,7 @@ export class TaskService {
     task.modifiedById = userId;
     await this.taskRepo.save(task);
 
-    const dependents = await this.taskRepo.find({
-      where: { dependencyTaskId: taskId, isDeleted: false },
-    });
-
+    const dependents = await this.getDependents(taskId);
     for (const t of dependents) {
       if (t.taskStatus?.statusName !== TaskStatusEnum.NOT_STARTED) continue;
       let unlock = false;
@@ -213,6 +215,33 @@ export class TaskService {
     return task;
   }
 
+  async getDependencyOptions(taskId: number, userId: number) {
+    const currentTask = await this.taskRepo.findOneBy({ taskId, createdById: userId });
+    if (!currentTask) {
+      throw new NotFoundException('Task not found');
+    }
+
+    const tasks = await this.taskRepo.findBy({ stageId: currentTask.stageId });
+    const parentMap = new Map<number, number | null>(
+      tasks.map(task => [task.taskId, task.dependencyTaskId ?? null])
+    );
+
+    parentMap.set(taskId, null);
+    const acyclic: Task[] = [], cyclic: Task[] = [];
+
+    for (const task of tasks) {
+      if (task.taskId === taskId) continue;
+      let current: number | null = task.taskId;
+
+      while (current !== null && current !== taskId) {
+        current = parentMap.get(current) ?? null;
+      }
+
+      (current === taskId ? cyclic : acyclic).push(task);
+    }
+    return { acyclic, cyclic };
+  }
+
   async getDependents(taskId: number) {
     return await this.taskRepo.find({
       where: { dependencyTaskId: taskId, isDeleted: false },
@@ -220,11 +249,8 @@ export class TaskService {
     });
   }
 
-  async findOne(taskId: number, userId: number) {
-    const task = await this.taskRepo.findOne({
-      where: { taskId, createdById: userId, isDeleted: false }
-    });
-
+  async findOne(taskId: number) {
+    const task = await this.taskRepo.findOneBy({ taskId });
     if (!task) {
       throw new NotFoundException('Task not found');
     }
@@ -232,7 +258,10 @@ export class TaskService {
   }
 
   async update(taskId: number, dto: UpdateTaskDto, userId: number) {
-    const task = await this.findOne(taskId, userId);
+    const task = await this.findOne(taskId);
+    if (task.createdById !== userId) {
+      throw new UnauthorizedException('You did not create this task.')
+    }
 
     if (dto.stageId) {
       const stage = await this.stageRepo.findOne({
@@ -266,8 +295,7 @@ export class TaskService {
         throw new NotFoundException('Assigned user not found');
       }
       task.assignedToId = assignedUser.userId;
-    }
-    else {
+    } else {
       task.assignedToId = null;
     }
 
@@ -280,20 +308,31 @@ export class TaskService {
         throw new NotFoundException('Dependency not found');
       }
 
-      if(!dto.dependencyTaskId) {
-        throw new BadRequestException('dependencyTaskId is required when dependency is set')
+      if (!dto.dependencyTaskId) {
+        throw new BadRequestException('dependencyTaskId is required when dependency is set');
       }
+
+      if (dto.dependencyTaskId === taskId) {
+        throw new BadRequestException('dependencyTaskId cannot be same as current taskId');
+      }
+
       const dependencyTask = await this.taskRepo.findOne({
         where: { taskId: dto.dependencyTaskId, isDeleted: false },
       });
+
       if (!dependencyTask) {
         throw new NotFoundException('Dependency task not found');
       }
 
+      const { acyclic, cyclic } = await this.getDependencyOptions(taskId, userId);
+      const isValid = acyclic.some(task => task.taskId === dto.dependencyTaskId);
+      if (!isValid) {
+        throw new BadRequestException('Invalid Cyclic Dependency');
+      }
+
       task.dependency = dependency;
       task.dependencyTaskId = dependencyTask.taskId;
-    }
-    else {
+    } else {
       task.dependency = null;
       task.dependencyTaskId = null;
     }
@@ -311,7 +350,11 @@ export class TaskService {
   }
 
   async remove(taskId: number, userId: number) {
-    const task = await this.findOne(taskId, userId);
+    const task = await this.findOne(taskId);
+    if (task.createdById !== userId) {
+      throw new UnauthorizedException('You did not create this task.')
+    }
+
     task.isDeleted = true;
     task.modifiedById = userId;
     await this.taskRepo.save(task);

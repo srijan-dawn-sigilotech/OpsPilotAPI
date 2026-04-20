@@ -5,6 +5,7 @@ import { StageStatus } from './stage-status.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
+import { SimStatus } from '@/enums/simulation-status.enum';
 
 @Entity('stages')
 export class Stage {
@@ -32,6 +33,9 @@ export class Stage {
   @Column()
   @Index('idx_stages_stageStatusId')
   stageStatusId: number;
+
+  @Column({ type: 'enum', enum: SimStatus, default: SimStatus.LOCKED })
+  simStatus: SimStatus;
 
   @ManyToOne(() => User, (user) => user.stages)
   @JoinColumn({ name: 'createdById' })

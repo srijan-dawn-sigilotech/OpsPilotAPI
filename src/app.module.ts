@@ -15,6 +15,7 @@ import { UsersModule } from './users/users.module';
 import { StageModule } from './stage/stage.module';
 import { TaskModule } from './task/task.module';
 import { GateModule } from './gate/gate.module';
+import { SimulationModule } from './simulation/simulation.module';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { GateModule } from './gate/gate.module';
     StageModule,
     TaskModule,
     GateModule,
+    SimulationModule,
   ],
 
   controllers: [AppController],

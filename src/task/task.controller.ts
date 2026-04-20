@@ -8,9 +8,8 @@ import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RolesGuard } from '@/auth/roles.guard';
 import { RoleEnum } from '@/enums/role.enum';
-import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '@/auth/current-user.decorator';
-import { TaskStatusEnum } from '@/enums/task-status.enum';
 import { ChangeTaskStatusDto } from './dto/change-task-status.dto';
 
 @Controller('tasks')
@@ -46,6 +45,12 @@ export class TaskController {
     return this.taskService.changeStatus(dto.taskId, dto.status, userId);
   }
 
+  @Get(':id/dependency-options')
+  @ApiOperation({ summary: 'Fetch all the Valid (Acyclic) + Invalid (Cyclic) Dependency Task Options' })
+  getDependencyOptions(@Param('id', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
+    return this.taskService.getDependencyOptions(taskId, userId);
+  }
+
   @Get(':id/dependents')
   @ApiOperation({ summary: 'Fetch all Tasks Which are Dependent on taskId' })
   getDependents(@Param('id', ParseIntPipe) taskId: number) {
@@ -54,8 +59,8 @@ export class TaskController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Fetch a Single Task by ID' })
-  findOne(@Param('id', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
-    return this.taskService.findOne(taskId, userId);
+  findOne(@Param('id', ParseIntPipe) taskId: number) {
+    return this.taskService.findOne(taskId);
   }
 
   @Put(':id')

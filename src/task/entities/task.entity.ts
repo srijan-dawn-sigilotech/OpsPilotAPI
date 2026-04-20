@@ -5,6 +5,7 @@ import { Stage } from '../../stage/entities/stage.entity';
 import { TaskStatus } from './task-status.entity';
 import { Dependency } from './dependency.entity';
 import { User } from '../../users/entities/user.entity';
+import { SimStatus } from '@/enums/simulation-status.enum';
 
 @Entity('tasks')
 export class Task {
@@ -74,6 +75,15 @@ export class Task {
 
   @OneToMany(() => Task, (task) => task.dependencyTask)
   dependentTasks: Task[];
+
+  @Column({ type: 'enum', enum: SimStatus, default: SimStatus.LOCKED })
+  simStatus: SimStatus;
+
+  @Column({ type: 'text', nullable: true })
+  simFeedback: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  simCompletedAt: Date | null;
 
   @Column({ nullable: true })
   attachments: string;

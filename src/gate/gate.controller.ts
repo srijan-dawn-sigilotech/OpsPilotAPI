@@ -31,8 +31,8 @@ export class GateController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Fetch a Single Gate by ID' })
-  findOne(@Param('id', ParseIntPipe) gateId: number, @CurrentUser() userId: number) {
-    return this.gateService.findOne(gateId, userId);
+  findOne(@Param('id', ParseIntPipe) gateId: number) {
+    return this.gateService.findOne(gateId);
   }
 
   @Put(':id')

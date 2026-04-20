@@ -3,6 +3,7 @@ import { Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn,
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { User } from '@/users/entities/user.entity';
+import { GateSimStatus } from '@/enums/simulation-status.enum';
 
 @Entity('gates')
 export class Gate {
@@ -17,6 +18,9 @@ export class Gate {
 
   @Column({ default: false })
   approved: boolean;
+
+  @Column({ type: 'enum', enum: GateSimStatus, default: GateSimStatus.LOCKED })
+  simStatus: GateSimStatus;
 
   @ManyToOne(() => Runbook, (runbook) => runbook.gates, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'runbookId' })
