@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
 import { RolesGuard } from '@/auth/roles.guard';
+import { CurrentUser } from '@/auth/current-user.decorator';
 
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -17,5 +18,11 @@ export class UsersController {
   @ApiOperation({ summary: 'Fetch all Users Belonging to this Company ID (User Onboarding Page + Assigned To List)' })
   getUsersByCompanyId(@Query('companyId', ParseIntPipe) companyId: number) {
     return this.usersService.getUsersByCompanyId(companyId);
+  }
+
+  @Get('/commanders')
+  @ApiOperation({ summary: 'Fetch only Admins & Commanedrs Belonging to this Company ID' })
+  getCommandersByCompanyId(@CurrentUser('all') all:any) {
+    return this.usersService.getCommandersByCompanyId(all.company.companyId);
   }
 }

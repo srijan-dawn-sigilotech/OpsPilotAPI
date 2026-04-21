@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { SimStatus, GateSimStatus } from '@/enums/simulation-status.enum';
 import { Gate } from '@/gate/entities/gate.entity';
 import { MailService } from '@/mail/mail.service';
@@ -36,9 +36,24 @@ export class SimulationService {
       throw new BadRequestException('Runbook not found');
     }
 
-    void (async () => {
-      await this.resetSimulation(runbookId, userId);
+    const [unassignedTask, unassignedGate] = await Promise.all([
+      this.taskRepo.findOne({
+        where: { runbookId, assignedToId: IsNull() },
+        select: { taskId: true },
+      }),
+      this.gateRepo.findOne({
+        where: { runbookId, assignedToId: IsNull() },
+        select: { gateId: true },
+      }),
+    ]);
 
+    if (unassignedTask || unassignedGate) {
+      throw new BadRequestException('All tasks and gates must be assigned to a user before simulation');
+    }
+
+    await this.resetSimulation(runbookId, userId);
+
+    void (async () => {
       const firstStage = await this.stageRepo.findOne({
         where: { runbookId }, order: { stageId: 'ASC' }
       });
@@ -48,7 +63,7 @@ export class SimulationService {
       }
 
       await this.activateStage(firstStage.stageId);
-  })().catch(console.error);
+    })().catch(console.error);
 
     runbook.isSimulating = true;
     return await this.runbookRepo.save(runbook);
@@ -118,7 +133,7 @@ export class SimulationService {
       taskName: task.taskName,
       operatorName: task.assignedTo?.username,
       mailTo: task.assignedTo?.email,
-      companyName: 'YourCompany',
+      companyName: task.createdBy?.company?.companyName,
       runbookName: task.runbook?.runbookName,
       stageName: task.stage?.stageName,
     });
@@ -212,7 +227,7 @@ export class SimulationService {
           this.mailService.sendTaskActivatedMail({
             operatorName: gate.assignedTo.username,
             mailTo: gate.assignedTo.email,
-            companyName: 'YourCompany',
+            companyName: gate.createdBy?.company?.companyName,
             runbookName: gate.runbook?.runbookName,
             stageName: gate.stage?.stageName,
             taskName: gate.gateName,
@@ -293,7 +308,7 @@ export class SimulationService {
 
       .where('runbook.isSimulating = true')
       .andWhere(`(task.taskId IS NOT NULL OR gate.gateId IS NOT NULL)`)
-      .addSelect([ 'creator.userId', 'creator.username' ])
+      .addSelect(['creator.userId', 'creator.username'])
 
       .orderBy('runbook.runbookId', 'ASC')
       .addOrderBy('stage.stageId', 'ASC')
