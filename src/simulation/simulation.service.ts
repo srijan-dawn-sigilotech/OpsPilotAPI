@@ -118,7 +118,7 @@ export class SimulationService {
       taskName: task.taskName,
       operatorName: task.assignedTo?.username,
       mailTo: task.assignedTo?.email,
-      companyName: 'YourCompany',
+      companyName: task.createdBy?.company?.companyName,
       runbookName: task.runbook?.runbookName,
       stageName: task.stage?.stageName,
     });
@@ -212,7 +212,7 @@ export class SimulationService {
           this.mailService.sendTaskActivatedMail({
             operatorName: gate.assignedTo.username,
             mailTo: gate.assignedTo.email,
-            companyName: 'YourCompany',
+            companyName: gate.createdBy?.company?.companyName,
             runbookName: gate.runbook?.runbookName,
             stageName: gate.stage?.stageName,
             taskName: gate.gateName,

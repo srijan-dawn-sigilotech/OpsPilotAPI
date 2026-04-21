@@ -6,7 +6,11 @@ export class CreateGateDto {
 
     @IsOptional()
     @IsString()
-    decisionMaker: string;
+    decisionMaker?: string;
+
+    @IsOptional()
+    @IsNumber()
+    assignedToId?: number;
 
     @IsNumber()
     stageId: number;
