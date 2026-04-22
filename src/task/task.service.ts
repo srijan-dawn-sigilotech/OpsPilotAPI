@@ -93,6 +93,7 @@ export class TaskService {
       dependencyId: dependency?.dependencyId,
       dependencyTaskId: dependencyTask?.taskId,
       attachments: dto.attachments,
+      desiredOutput: dto.desiredOutput,
       createdById: userId,
     });
 
@@ -343,6 +344,7 @@ export class TaskService {
       department: dto.department ?? task.department,
       duration: dto.duration ?? task.duration,
       attachments: dto.attachments ?? task.attachments,
+      desiredOutput: dto.desiredOutput ?? task.desiredOutput,
       modifiedById: userId,
     });
 
