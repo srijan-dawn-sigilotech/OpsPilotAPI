@@ -39,4 +39,8 @@ export class CreateTaskDto {
   @IsOptional()
   @IsString()
   attachments?: string;
+
+  @IsOptional()
+  @IsString()
+  desiredOutput?: string;
 }
