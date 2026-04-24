@@ -4,6 +4,7 @@ import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { User } from '@/users/entities/user.entity';
 import { GateSimStatus } from '@/enums/simulation-status.enum';
+import { GateStatus } from '@/enums/gate-status.enum';
 
 @Entity('gates')
 export class Gate {
@@ -16,8 +17,8 @@ export class Gate {
   @Column({ nullable: true })
   decisionMaker: string;
 
-  @Column({ default: false })
-  approved: boolean;
+  @Column({ type: 'enum', enum: GateStatus, default: GateStatus.LOCKED })
+  gateStatus: GateStatus;
 
   @Column({ type: 'enum', enum: GateSimStatus, default: GateSimStatus.LOCKED })
   simStatus: GateSimStatus;

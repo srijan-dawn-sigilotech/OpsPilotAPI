@@ -91,6 +91,12 @@ export class Task {
   @Column({ nullable: true })
   desiredOutput: string;
 
+  @Column({ nullable: true })
+  feedbackOutput: string;
+
+  @Column({ nullable: true })
+  attachmentOutput: string;
+
   @ManyToOne(() => User, (user) => user.tasks)
   @JoinColumn({ name: 'createdById' })
   createdBy: User;

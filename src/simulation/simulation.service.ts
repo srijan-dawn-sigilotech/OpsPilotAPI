@@ -108,8 +108,7 @@ export class SimulationService {
     stage.simStatus = SimStatus.ACTIVE;
     await this.stageRepo.save(stage);
 
-    const tasks = await this.taskRepo.find({
-      where: { stageId },
+    const tasks = await this.taskRepo.find({ where: { stageId },
       relations: ['assignedTo', 'stage', 'runbook'],
     });
 
@@ -141,15 +140,15 @@ export class SimulationService {
 
 
 
-  async nextStage(currentStageId: number) {
-    const currentStage = await this.stageRepo.findOneBy({ stageId: currentStageId });
-    if (!currentStage) {
+  async nextStage(stageId: number) {
+    const stage = await this.stageRepo.findOneBy({ stageId });
+    if (!stage) {
       throw new BadRequestException('current stage not found');
     }
 
     const nextStage = await this.stageRepo.createQueryBuilder('stage')
-      .where('stage.runbookId = :runbookId', { runbookId: currentStage.runbookId })
-      .andWhere('stage.stageId > :id', { id: currentStageId })
+      .where('stage.runbookId = :runbookId', { runbookId: stage.runbookId })
+      .andWhere('stage.stageId > :stageId', { stageId })
       .orderBy('stage.stageId', 'ASC').getOne();
 
     if (!nextStage) return;
@@ -168,14 +167,13 @@ export class SimulationService {
     task.simStatus = SimStatus.DONE;
     task.simFeedback = feedback;
     task.simCompletedAt = new Date();
-    const completedTask = await this.taskRepo.save(task);
 
     void (async () => {
       await this.unlockDependents(taskId);
       await this.recalculateStage(task.stageId);
     })().catch(console.error);
 
-    return completedTask;
+    return await this.taskRepo.save(task);
   }
 
 
@@ -196,23 +194,22 @@ export class SimulationService {
 
 
   async recalculateStage(stageId: number) {
-    const tasks = await this.taskRepo.find({ where: { stageId } });
+    const tasks = await this.taskRepo.findBy({ stageId });
     const allDone = tasks.every(t => t.simStatus === SimStatus.DONE);
     if (!allDone) return;
 
-    const gates = await this.gateRepo.find({
-      where: { stageId },
+    const gates = await this.gateRepo.find({ where: { stageId },
       relations: ['assignedTo', 'stage', 'runbook'],
     });
 
     if (!gates.length) {
-      await this.stageRepo.update(stageId, { simStatus: SimStatus.DONE });
-
       const stage = await this.stageRepo.findOneBy({ stageId });
       if (!stage) {
         throw new BadRequestException('stage not found');
       }
 
+      stage.simStatus = SimStatus.DONE;
+      await this.stageRepo.save(stage);
       await this.nextStage(stageId);
       await this.checkSimulationEnd(stage.runbookId);
       return;
@@ -251,7 +248,7 @@ export class SimulationService {
 
     void (async () => {
       const stageId = gate.stageId;
-      const gates = await this.gateRepo.find({ where: { stageId } });
+      const gates = await this.gateRepo.findBy({ stageId });
 
       const allResponded = gates.every(g =>
         g.simStatus === GateSimStatus.APPROVE ||
@@ -268,8 +265,9 @@ export class SimulationService {
   }
 
 
+
   async checkSimulationEnd(runbookId: number) {
-    const stages = await this.stageRepo.find({ where: { runbookId } });
+    const stages = await this.stageRepo.findBy({ runbookId });
     const allDone = stages.every(s => s.simStatus === SimStatus.DONE);
     if (allDone) {
       await this.runbookRepo.update(runbookId, { isSimulating: false });
