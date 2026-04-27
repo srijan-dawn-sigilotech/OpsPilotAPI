@@ -1,4 +1,7 @@
-import { IsOptional, IsNumber, IsDefined } from 'class-validator';
+import { GateStatus } from '@/enums/gate-status.enum';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsOptional, IsNumber, IsDefined, IsEnum } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class FilterGateDto {
   @IsDefined()
@@ -14,5 +17,9 @@ export class FilterGateDto {
   assignedToId?: number;
 
   @IsOptional()
-  approved?: boolean;
+  @ApiProperty({ enum: GateStatus, 
+    example: GateStatus.APPROVED })
+  @Transform(({ value }) => value?.toUpperCase())
+  @IsEnum(GateStatus)
+  gateStatus?: GateStatus;
 }
