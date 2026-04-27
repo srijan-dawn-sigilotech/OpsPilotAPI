@@ -196,13 +196,13 @@ export class ExecutionService {
     }
 
     const allowedStatuses = [TaskStatusEnum.BLOCKED, TaskStatusEnum.DONE, TaskStatusEnum.SKIPPED, TaskStatusEnum.FAILED];
-    if (!allowedStatuses.includes(completeTaskDto.status)) {
+    if (!allowedStatuses.includes(completeTaskDto.taskStatus)) {
       throw new BadRequestException(`Status must be one of ${allowedStatuses.join(', ')}`);
     }
 
     task.feedbackOutput = completeTaskDto?.feedbackOutput;
     task.attachmentOutput = completeTaskDto?.attachmentOutput;
-    task.taskStatus.statusName = completeTaskDto.status;
+    task.taskStatus.statusName = completeTaskDto.taskStatus;
 
     void (async () => {
       const dependents = await this.taskRepo.find({

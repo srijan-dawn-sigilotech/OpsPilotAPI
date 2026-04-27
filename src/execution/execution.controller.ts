@@ -24,6 +24,13 @@ export class ExecutionController {
   }
 
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
+  @Post('/start-task/:id')
+  @ApiOperation({ summary: 'Operator will Enter taskId to Start their task' })
+  startTask(@Param('id') taskId: number, @CurrentUser() userId: number) {
+    return this.executionService.startTask(taskId, userId);
+  }
+
+  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
   @Post('/complete-task')
   @ApiOperation({ summary: 'Operator will Enter taskId + Feedback to Execute their task' })
   completeTask(@Body() completeTaskDto: CompleteTaskDto, @CurrentUser() userId: number) {
