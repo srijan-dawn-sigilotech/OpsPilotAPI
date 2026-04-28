@@ -94,6 +94,8 @@ export class RunbookService {
   async findOne(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOne({
       where: { runbookId, createdById: userId, isDeleted: false },
+      relations: ['stages', 'stages.tasks', 'stages.gates'],
+      order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' }}}
     });
 
     if (!runbook) {

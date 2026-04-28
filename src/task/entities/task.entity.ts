@@ -65,8 +65,8 @@ export class Task {
   @Index('idx_tasks_dependencyId')
   dependencyId: number | null;
 
-  @ManyToOne(() => Task, (task) => task.dependentTasks, {
-    nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => Task, (task) => task.dependentTasks,
+    { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'dependencyTaskId' })
   dependencyTask: Task | null;
 

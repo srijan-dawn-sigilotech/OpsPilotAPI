@@ -1,6 +1,6 @@
 import { IsNumber, IsOptional, IsString } from 'class-validator';
 
-export class CompleteTaskDto {
+export class TaskSimulationDto {
     @IsNumber()
     taskId: number;
 

@@ -50,7 +50,7 @@ export class ExecutionService {
   async startExecution(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId });
     if (!runbook) {
-      throw new BadRequestException('Runbook not found');
+      throw new BadRequestException(`Runbook ${runbookId} not found`);
     }
 
     const [unassignedTask, unassignedGate] = await Promise.all([
@@ -79,7 +79,7 @@ export class ExecutionService {
       });
 
       if (!firstStage) {
-        throw new BadRequestException('first stage not found');
+        throw new BadRequestException(`First stage for runbook ${runbookId} not found`);
       }
 
       await this.activateStage(firstStage.stageId);
@@ -94,7 +94,7 @@ export class ExecutionService {
   async resetExecution(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId });
     if (!runbook) {
-      throw new BadRequestException('Runbook not found');
+      throw new BadRequestException(`Runbook ${runbookId} not found`);
     }
 
     const completedStatus = await this.runbookStatusRepo.findOneBy({ statusName: RunbookStatusEnum.COMPLETED });
@@ -119,7 +119,7 @@ export class ExecutionService {
   async activateStage(stageId: number) {
     const stage = await this.stageRepo.findOneBy({ stageId });
     if (!stage) {
-      throw new BadRequestException('Stage not found');
+      throw new BadRequestException(`Stage ${stageId} not found`);
     }
 
     const activeStatus = await this.stageStatusRepo.findOneBy({ statusName: StageStatusEnum.ACTIVE });
@@ -130,21 +130,28 @@ export class ExecutionService {
     stage.stageStatus = activeStatus;
     await this.stageRepo.save(stage);
 
-    const tasks = await this.taskRepo.find({ where: { stageId },
-      relations: ['assignedTo', 'stage', 'runbook'] });
-
-    for (const task of tasks) {
-      if (!task.dependencyTaskId) {
-        await this.sendTaskActivatedMail(task);
+    const independents = await this.taskRepo.findBy({ stageId });
+    for (const next_task of independents) {
+      if (!next_task.dependencyTaskId) {
+        await this.sendTaskActivatedMail(next_task);
       }
     }
   }
 
 
 
-  async sendTaskActivatedMail(task: Task) {
+  async sendTaskActivatedMail(next_task: Task) {
+    const task = await this.taskRepo.findOne({
+      where: { taskId: next_task.taskId },
+      relations: ['assignedTo'],
+    });
+
+    if (!task) {
+      throw new BadRequestException(`Task ${next_task.taskId} not found`);
+    }
+
     if (!task.assignedTo) {
-      throw new BadRequestException(`no user is assigned to ${task.taskId} - ${task.taskName}`);
+      throw new BadRequestException(`User not assigned to ${task.taskId} - ${task.taskName}`);
     }
 
     const readyStatus = await this.taskStatusRepo.findOneBy({ statusName: TaskStatusEnum.READY });
@@ -170,7 +177,7 @@ export class ExecutionService {
   async nextStage(currentStageId: number) {
     const currentStage = await this.stageRepo.findOneBy({ stageId: currentStageId });
     if (!currentStage) {
-      throw new BadRequestException('current stage not found');
+      throw new BadRequestException(`Current stage ${currentStageId} not found`);
     }
 
     const nextStage = await this.stageRepo.createQueryBuilder('stage')
@@ -187,11 +194,11 @@ export class ExecutionService {
   async startTask(taskId: number, userId: number) {
     const task = await this.taskRepo.findOneBy({ taskId, assignedToId: userId });
     if (!task) {
-      throw new BadRequestException('Task not found');
+      throw new BadRequestException(`Task ${taskId} not found`);
     }
 
     if (task.taskStatus.statusName !== TaskStatusEnum.READY) {
-      throw new BadRequestException('Task is not ready to be started');
+      throw new BadRequestException(`Task ${taskId} is not READY to be started`);
     }
 
     const inProgressStatus = await this.taskStatusRepo.findOneBy({ statusName: TaskStatusEnum.IN_PROGRESS });
@@ -222,11 +229,11 @@ export class ExecutionService {
       where: { taskId: completeTaskDto.taskId, assignedToId: userId }
     });
     if (!task) {
-      throw new BadRequestException('Task not found');
+      throw new BadRequestException(`Task ${completeTaskDto.taskId} not found`);
     }
 
     if (task.taskStatus.statusName !== TaskStatusEnum.IN_PROGRESS) {
-      throw new BadRequestException('Task has not started yet');
+      throw new BadRequestException(`Task ${completeTaskDto.taskId} has not started yet`);
     }
 
     const allowedStatuses = [TaskStatusEnum.BLOCKED, TaskStatusEnum.DONE, TaskStatusEnum.SKIPPED, TaskStatusEnum.FAILED];
@@ -242,6 +249,7 @@ export class ExecutionService {
     task.feedbackOutput = completeTaskDto?.feedbackOutput;
     task.attachmentOutput = completeTaskDto?.attachmentOutput;
     task.taskStatus = completionStatus;
+    const completedTask = await this.taskRepo.save(task);
 
     void (async () => {
       const dependents = await this.taskRepo.find({
@@ -256,7 +264,7 @@ export class ExecutionService {
       await this.recalculateStage(task.stageId);
     })().catch(console.error);
 
-    return await this.taskRepo.save(task);
+    return completedTask;
   }
 
 
@@ -265,8 +273,8 @@ export class ExecutionService {
     const tasks = await this.taskRepo.findBy({ stageId });
     const allowedStatuses = [TaskStatusEnum.BLOCKED, TaskStatusEnum.DONE, TaskStatusEnum.SKIPPED, TaskStatusEnum.FAILED];
 
-    const allDone = tasks.every(t =>
-      allowedStatuses.includes(t.taskStatus.statusName as TaskStatusEnum)
+    const allDone = tasks.every(task =>
+      allowedStatuses.includes(task.taskStatus.statusName as TaskStatusEnum)
     );
     if (!allDone) return;
 
@@ -276,7 +284,7 @@ export class ExecutionService {
     if (!gates.length) {
       const stage = await this.stageRepo.findOneBy({ stageId });
       if (!stage) {
-        throw new BadRequestException('Stage not found');
+        throw new BadRequestException(`Stage ${stageId} not found`);
       }
 
       const completedStatus = await this.stageStatusRepo.findOneBy({ statusName: StageStatusEnum.COMPLETED });
@@ -316,12 +324,15 @@ export class ExecutionService {
   async updateGate(gateId: number, status: string, userId: number) {
     const gate = await this.gateRepo.findOneBy({ gateId, assignedToId: userId });
     if (!gate) {
-      throw new BadRequestException('Gate not found');
+      throw new BadRequestException(`Gate ${gateId} not found`);
     }
 
     if (gate.gateStatus !== GateStatus.ACTIVE) {
-      throw new BadRequestException('Gate is not ACTIVE yet');
+      throw new BadRequestException(`Gate ${gateId} is not ACTIVE yet`);
     }
+    gate.gateStatus = status as GateStatus;
+    const completedGate = await this.gateRepo.save(gate);
+
     void (async () => {
       const stageId = gate.stageId;
       const gates = await this.gateRepo.findBy({ stageId });
@@ -334,7 +345,7 @@ export class ExecutionService {
 
       const stage = await this.stageRepo.findOneBy({ stageId });
       if (!stage) {
-        throw new BadRequestException('Stage not found');
+        throw new BadRequestException(`Stage ${stageId} not found`);
       }
 
       const completedStatus = await this.stageStatusRepo.findOneBy({ statusName: StageStatusEnum.COMPLETED });
@@ -348,9 +359,7 @@ export class ExecutionService {
       await this.checkExecutionEnd(gate.runbookId);
     })().catch(console.error);
 
-    gate.gateStatus = status as GateStatus;
-    return await this.gateRepo.save(gate);
-
+    return completedGate;
   }
 
 
@@ -358,7 +367,7 @@ export class ExecutionService {
   async checkExecutionEnd(runbookId: number) {
     const runbook = await this.runbookRepo.findOneBy({ runbookId });
     if (!runbook) {
-      throw new BadRequestException('Runbook not found');
+      throw new BadRequestException(`Runbook ${runbookId} not found`);
     }
 
     const stages = await this.stageRepo.findBy({ runbookId });
@@ -385,6 +394,10 @@ export class ExecutionService {
       .leftJoin('task.assignedTo', 'taskUser')
       .leftJoin('gate.assignedTo', 'gateUser')
 
+      .leftJoinAndSelect('runbook.runbookStatus', 'runbookStatus')
+      .leftJoinAndSelect('stage.stageStatus', 'stageStatus')
+      .leftJoinAndSelect('task.taskStatus', 'taskStatus')
+
       .where('runbook.runbookId = :runbookId', { runbookId })
       .andWhere('runbook.createdById = :userId', { userId })
       .addSelect(['taskUser.userId', 'taskUser.username', 'gateUser.userId', 'gateUser.username'])
@@ -396,21 +409,18 @@ export class ExecutionService {
 
   async getOperatorExecution(userId: number) {
     return await this.runbookRepo.createQueryBuilder('runbook')
+      .leftJoinAndSelect('runbook.runbookStatus', 'runbookStatus',
+        'runbookStatus.statusName = :activeStatus', { activeStatus: RunbookStatusEnum.ACTIVE })
+      .leftJoinAndSelect('runbook.stages', 'stage').leftJoin('runbook.createdBy', 'creator')
+      .leftJoinAndSelect('stage.tasks', 'task', 'task.assignedToId = :userId', { userId })
+      .leftJoinAndSelect('stage.gates', 'gate', 'gate.assignedToId = :userId', { userId })
+      .leftJoinAndSelect('stage.stageStatus', 'stageStatus')
+      .leftJoinAndSelect('task.taskStatus', 'taskStatus')
+      .leftJoinAndSelect('task.dependency', 'dependency')
 
-      .leftJoinAndSelect('runbook.stages', 'stage')
-      .leftJoinAndSelect('stage.tasks', 'task',
-        'task.assignedToId = :userId', { userId })
-      .leftJoinAndSelect('stage.gates', 'gate',
-        'gate.assignedToId = :userId', { userId })
-      .leftJoin('runbook.createdBy', 'creator')
-
-      .where('runbook.runbookStatus.statusName = ACTIVE')
       .andWhere(`(task.taskId IS NOT NULL OR gate.gateId IS NOT NULL)`)
       .addSelect(['creator.userId', 'creator.username'])
-
-      .orderBy('runbook.runbookId', 'ASC')
-      .addOrderBy('stage.stageId', 'ASC')
-      .addOrderBy('task.taskId', 'ASC')
-      .addOrderBy('gate.gateId', 'ASC').getMany();
+      .orderBy('runbook.runbookId', 'ASC').addOrderBy('stage.stageId', 'ASC')
+      .addOrderBy('task.taskId', 'ASC').addOrderBy('gate.gateId', 'ASC').getMany();
   }
 }
