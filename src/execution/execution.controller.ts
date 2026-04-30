@@ -55,6 +55,12 @@ export class ExecutionController {
     return this.executionService.resetExecution(runbookId, userId);
   }
 
+  @Post(':id/pause')
+  @ApiOperation({ summary: 'Send Runbook Id as Path Params to Pause / Resume Runbook Execution' })
+  pause(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+    return this.executionService.pauseExecution(runbookId, userId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Fetch all Runbook Details Which is Currently Executing + Created by Current Commander' })
   getExecution(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {

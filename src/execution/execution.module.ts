@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ExecutionService } from './execution.service';
 import { ExecutionController } from './execution.controller';
-import { MailService } from '@/mail/mail.service';
 import { MailModule } from '@/mail/mail.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Runbook } from '@/runbook/entities/runbook.entity';
@@ -18,6 +17,7 @@ import { TaskStatus } from '@/task/entities/task-status.entity';
       RunbookStatus, StageStatus, TaskStatus ])
   ],
   controllers: [ExecutionController],
-  providers: [ExecutionService, MailService],
+  providers: [ExecutionService],
+  exports: [ExecutionService],
 })
 export class ExecutionModule {}

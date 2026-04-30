@@ -9,6 +9,9 @@ import { RunbookStatusEnum } from '@/enums/runbook-status.enum';
 import { StageService } from '@/stage/stage.service';
 import { Stage } from '@/stage/entities/stage.entity';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { ExecutionService } from '@/execution/execution.service';
+
+
 
 @Injectable()
 export class RunbookService {
@@ -23,7 +26,10 @@ export class RunbookService {
     private readonly stageRepo: Repository<Stage>,
 
     private readonly stageService: StageService,
+    private readonly executionService: ExecutionService,
   ) {}
+
+
 
   async create(dto: CreateRunbookDto, userId: number) {
     const status = await this.runbookStatusRepo.findOne({
@@ -43,6 +49,8 @@ export class RunbookService {
     return await this.runbookRepo.save(runbook);
   }
 
+
+
   async assignedRunbooks(userId: number, runbookStatus?: string) {
     const qb = this.runbookRepo.createQueryBuilder('runbook')
       .leftJoinAndSelect('runbook.runbookStatus', 'runbookStatus')
@@ -60,6 +68,8 @@ export class RunbookService {
     }
     return qb.getMany();
   }
+
+
 
   async countRunbooksByStatus(userId: number) {
     const data = await this.runbookStatusRepo
@@ -81,6 +91,8 @@ export class RunbookService {
     }, {});
   }
 
+
+
   async filter(userId: number, runbookStatus?: string) {
     return this.runbookRepo.find({
       where: { createdById: userId, isDeleted: false,
@@ -90,6 +102,8 @@ export class RunbookService {
       }, order: { runbookId: 'ASC' }
     });
   }
+
+
 
   async findOne(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOne({
@@ -104,6 +118,8 @@ export class RunbookService {
     return runbook;
   }
 
+
+
   async scheduleRunbook(runbookId: number, startDate: string, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
     if (runbook.runbookStatus.statusName !== RunbookStatusEnum.READY) {
@@ -115,7 +131,7 @@ export class RunbookService {
       throw new BadRequestException('Invalid Start Date');
     }
     if (date <= new Date()) {
-      return this.changeStatus(runbookId, RunbookStatusEnum.ACTIVE, userId);
+      return this.executionService.startExecution(runbookId, userId);
     }
 
     const upcomingStatus = await this.runbookStatusRepo.findOne({
@@ -130,28 +146,37 @@ export class RunbookService {
     return await this.runbookRepo.save(runbook);
   }
 
-  @Cron(CronExpression.EVERY_DAY_AT_8AM)
+
+
+  @Cron(CronExpression.EVERY_HOUR)
   async activateUpcomingRunbooks() {
     const activeStatus = await this.runbookStatusRepo.findOne({
       where: { statusName: RunbookStatusEnum.ACTIVE } });
     if (!activeStatus) {
-      throw new BadRequestException('Runbook Status not Found');
+      throw new BadRequestException('Runbook Status = ACTIVE not Found');
     }
 
     const upcomingStatus = await this.runbookStatusRepo.findOne({
       where: { statusName: RunbookStatusEnum.UPCOMING } });
     if (!upcomingStatus) {
-      throw new BadRequestException('Runbook Status not Found');
+      throw new BadRequestException('Runbook Status = UPCOMING not Found');
     }
 
-    const result = await this.runbookRepo.createQueryBuilder().update()
-      .set({ runbookStatusId: activeStatus.statusId })
-      .where('isDeleted = false').andWhere('startDate <= NOW()')
-      .andWhere('runbookStatusId = :upcomingId', {
+    const scheduledRunbooks = await this.runbookRepo
+      .createQueryBuilder('runbook')
+      .where('runbook.isDeleted = false')
+      .andWhere('runbook.startDate <= NOW()')
+      .andWhere('runbook.runbookStatusId = :upcomingId', {
         upcomingId: upcomingStatus.statusId
-      }).execute();
-    return { updated: result.affected ?? 0 };
+      }).getMany();
+
+    for (const runbook of scheduledRunbooks) {
+      await this.executionService.startExecution(runbook.runbookId, runbook.createdById);
+    }
+    return { updated: scheduledRunbooks.length };
   }
+
+
 
   async changeStatus(runbookId: number, status: string, userId: number) {
     const newStatus = status.toUpperCase() as RunbookStatusEnum;
@@ -199,6 +224,8 @@ export class RunbookService {
     return this.runbookRepo.save(runbook);
   }
 
+
+
   async update(runbookId: number, dto: UpdateRunbookDto, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
     if (dto.runbookStatus) {
@@ -221,6 +248,8 @@ export class RunbookService {
 
     return await this.runbookRepo.save(runbook);
   }
+
+
 
   async remove(runbookId: number, userId: number) {
     const runbook = await this.findOne(runbookId, userId);

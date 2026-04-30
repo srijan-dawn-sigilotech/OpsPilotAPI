@@ -6,11 +6,11 @@ import { RunbookController } from './runbook.controller';
 import { RunbookStatus } from './entities/runbook-status.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { StageModule } from '@/stage/stage.module';
+import { ExecutionModule } from '@/execution/execution.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([
-    Runbook, RunbookStatus, Stage
-  ]), StageModule ],
+  imports: [ StageModule, ExecutionModule, 
+    TypeOrmModule.forFeature([ Runbook, RunbookStatus, Stage ])],
   controllers: [RunbookController],
   providers: [RunbookService],
 })

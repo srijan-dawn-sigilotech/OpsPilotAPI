@@ -62,6 +62,9 @@ export class Runbook {
   @Column({ type: 'boolean', default: false })
   isSimulating: boolean;
 
+  @Column({ type: 'boolean', default: false })
+  executionPaused: boolean;
+
   @OneToMany(() => Stage, (stage) => stage.runbook, { cascade: ['soft-remove'] })
   stages: Stage[];
 

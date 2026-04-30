@@ -116,6 +116,18 @@ export class ExecutionService {
 
 
 
+  async pauseExecution(runbookId: number, userId: number) {
+    const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId });
+    if (!runbook) {
+      throw new BadRequestException(`Runbook ${runbookId} not found`);
+    }
+
+    runbook.executionPaused = !runbook.executionPaused;
+    return await this.runbookRepo.save(runbook);
+  }
+
+
+
   async activateStage(stageId: number) {
     const stage = await this.stageRepo.findOneBy({ stageId });
     if (!stage) {
@@ -142,8 +154,7 @@ export class ExecutionService {
 
   async sendTaskActivatedMail(next_task: Task) {
     const task = await this.taskRepo.findOne({
-      where: { taskId: next_task.taskId },
-      relations: ['assignedTo'],
+      where: { taskId: next_task.taskId }, relations: ['assignedTo'],
     });
 
     if (!task) {
@@ -197,6 +208,10 @@ export class ExecutionService {
       throw new BadRequestException(`Task ${taskId} not found`);
     }
 
+    if (task.runbook?.executionPaused) {
+      throw new BadRequestException(`Execution for this Runbook ${task.runbookId} is Paused`)
+    }
+
     if (task.taskStatus.statusName !== TaskStatusEnum.READY) {
       throw new BadRequestException(`Task ${taskId} is not READY to be started`);
     }
@@ -225,11 +240,13 @@ export class ExecutionService {
 
 
   async completeTask(completeTaskDto: CompleteTaskDto, userId: number) {
-    const task = await this.taskRepo.findOne({
-      where: { taskId: completeTaskDto.taskId, assignedToId: userId }
-    });
+    const task = await this.taskRepo.findOneBy({ taskId: completeTaskDto.taskId, assignedToId: userId });
     if (!task) {
       throw new BadRequestException(`Task ${completeTaskDto.taskId} not found`);
+    }
+
+    if (task.runbook?.executionPaused) {
+      throw new BadRequestException(`Execution for this Runbook ${task.runbookId} is Paused`)
     }
 
     if (task.taskStatus.statusName !== TaskStatusEnum.IN_PROGRESS) {
