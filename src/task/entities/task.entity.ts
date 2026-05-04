@@ -54,7 +54,16 @@ export class Task {
   assignedToId: number | null;
 
   @Column({ type: 'int', nullable: true })
-  duration: number;
+  estimatedDuration: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  actualDuration: number | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  startTime: Date | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  endTime: Date | null;
 
   @ManyToOne(() => Dependency, (dependency) => dependency.tasks, 
     { nullable: true, eager: true })

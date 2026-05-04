@@ -109,7 +109,7 @@ export class SimulationService {
     await this.stageRepo.save(stage);
 
     const tasks = await this.taskRepo.find({ where: { stageId },
-      relations: ['assignedTo', 'stage', 'runbook'],
+      relations: ['assignedTo', 'createdBy', 'stage', 'runbook'],
     });
 
     for (const task of tasks) {
@@ -199,7 +199,7 @@ export class SimulationService {
     if (!allDone) return;
 
     const gates = await this.gateRepo.find({ where: { stageId },
-      relations: ['assignedTo', 'stage', 'runbook'],
+      relations: ['assignedTo', 'createdBy', 'stage', 'runbook'],
     });
 
     if (!gates.length) {
