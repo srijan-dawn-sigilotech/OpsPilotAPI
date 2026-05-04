@@ -85,6 +85,7 @@ export class ExecutionService {
       await this.activateStage(firstStage.stageId);
     })().catch(console.error);
 
+    runbook.startDate = new Date();
     runbook.runbookStatus = activeStatus;
     return await this.runbookRepo.save(runbook);
   }
@@ -154,7 +155,8 @@ export class ExecutionService {
 
   async sendTaskActivatedMail(next_task: Task) {
     const task = await this.taskRepo.findOne({
-      where: { taskId: next_task.taskId }, relations: ['assignedTo'],
+      where: { taskId: next_task.taskId },
+      relations: ['assignedTo', 'createdBy', 'runbook', 'stage'],
     });
 
     if (!task) {
@@ -233,6 +235,7 @@ export class ExecutionService {
       }
     })().catch(console.error);
 
+    task.startTime = new Date();
     task.taskStatus = inProgressStatus;
     return await this.taskRepo.save(task);
   }
@@ -266,6 +269,8 @@ export class ExecutionService {
     task.feedbackOutput = completeTaskDto?.feedbackOutput;
     task.attachmentOutput = completeTaskDto?.attachmentOutput;
     task.taskStatus = completionStatus;
+    task.endTime = new Date();
+    task.actualDuration = task.startTime ? Math.ceil((task.endTime.getTime() - task.startTime.getTime()) / 60000) : null;
     const completedTask = await this.taskRepo.save(task);
 
     void (async () => {
@@ -296,7 +301,7 @@ export class ExecutionService {
     if (!allDone) return;
 
     const gates = await this.gateRepo.find({ where: { stageId },
-      relations: ['assignedTo', 'stage', 'runbook'] });
+      relations: ['assignedTo', 'createdBy', 'runbook', 'stage'] });
 
     if (!gates.length) {
       const stage = await this.stageRepo.findOneBy({ stageId });
@@ -396,6 +401,7 @@ export class ExecutionService {
       throw new BadRequestException('Runbook Status = COMPLETED not found');
     }
 
+    runbook.endDate = new Date();
     runbook.runbookStatus = completedStatus;
     await this.runbookRepo.save(runbook);
   }

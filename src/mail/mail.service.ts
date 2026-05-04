@@ -11,18 +11,18 @@ export class MailService {
     private configService: ConfigService,
   ) {}
 
-  async sendTempPasswordMail(sendTempPasswordMail: SendTempPasswordMailDto) {
+  async sendTempPasswordMail(sendTempPasswordMailDto: SendTempPasswordMailDto) {
     const mailFrom = this.configService.get('EMAIL_AUTH_USER');
     return this.mailerService.sendMail({
-      from: `${sendTempPasswordMail.companyName} <${mailFrom}>`,
-      to: sendTempPasswordMail.mailTo,
+      from: `${sendTempPasswordMailDto.companyName} <${mailFrom}>`,
+      to: sendTempPasswordMailDto.mailTo,
       subject: 'Temporary Password',
       template: 'temporary-password',
       context: {
-        username: sendTempPasswordMail.username,
-        companyName: sendTempPasswordMail.companyName,
-        mailTo: sendTempPasswordMail.mailTo,
-        tempPassword: sendTempPasswordMail.tempPassword,
+        username: sendTempPasswordMailDto.username,
+        companyName: sendTempPasswordMailDto.companyName,
+        mailTo: sendTempPasswordMailDto.mailTo,
+        tempPassword: sendTempPasswordMailDto.tempPassword,
         loginUrl: 'http://localhost:3000',
         supportUrl: 'http://localhost:3000/support'
       },
