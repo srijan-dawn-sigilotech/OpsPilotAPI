@@ -4,6 +4,7 @@ import { GateSimStatus } from '@/enums/simulation-status.enum';
 import { Transform } from 'class-transformer';
 
 export class GateSimulationDto {
+    @ApiProperty()
     @IsNumber()
     gateId: number;
 
