@@ -167,13 +167,14 @@ export class SimulationService {
     task.simStatus = SimStatus.DONE;
     task.simFeedback = feedback;
     task.simCompletedAt = new Date();
+    const simulatedTask = await this.taskRepo.save(task);
 
     void (async () => {
       await this.unlockDependents(taskId);
       await this.recalculateStage(task.stageId);
     })().catch(console.error);
 
-    return await this.taskRepo.save(task);
+    return simulatedTask;
   }
 
 
