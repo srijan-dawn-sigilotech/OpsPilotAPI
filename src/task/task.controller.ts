@@ -10,7 +10,6 @@ import { RolesGuard } from '@/auth/roles.guard';
 import { RoleEnum } from '@/enums/role.enum';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '@/auth/current-user.decorator';
-import { ChangeTaskStatusDto } from './dto/change-task-status.dto';
 
 @Controller('tasks')
 @ApiBearerAuth()
@@ -38,23 +37,22 @@ export class TaskController {
     return this.taskService.getAssignedTasks(runbookId, userId);
   }
 
-  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
-  @Patch('status')
-  @ApiOperation({ summary: 'Update Status of a Task And Dependent Tasks will Automatically get Unlocked' })
-  changeStatus(@Body() dto: ChangeTaskStatusDto, @CurrentUser() userId: number) {
-    return this.taskService.changeStatus(dto.taskId, dto.status, userId);
-  }
-
   @Get(':id/dependency-options')
   @ApiOperation({ summary: 'Fetch all the Valid (Acyclic) + Invalid (Cyclic) Dependency Task Options' })
   getDependencyOptions(@Param('id', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
     return this.taskService.getDependencyOptions(taskId, userId);
   }
 
-  @Get(':id/dependents')
-  @ApiOperation({ summary: 'Fetch all Tasks Which are Dependent on taskId' })
-  getDependents(@Param('id', ParseIntPipe) taskId: number) {
-    return this.taskService.getDependents(taskId);
+  @Get(':id/same-department')
+  @ApiOperation({ summary: 'Fetch all unassigned tasks having same department as current task' })
+  getSameDepartmentTasks(@Param('id', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
+    return this.taskService.getSameDepartmentTasks(taskId, userId);
+  }
+
+  @Patch(':id/multiple-assign')
+  @ApiOperation({ summary: 'Assign all unassigned tasks of same department to the user as current task' })
+  assignSameDepartmentTasks(@Param('id', ParseIntPipe) taskId: number, @CurrentUser() userId: number) {
+    return this.taskService.assignSameDepartmentTasks(taskId, userId);
   }
 
   @Get(':id')
