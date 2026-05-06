@@ -57,6 +57,12 @@ export class RunbookController {
     return this.runbookService.countRunbooksByStatus(userId)
   }
 
+  @Patch(':id/use-template')
+  @ApiOperation({ summary: 'Use a Completed Runbook as Template to Create a new Runbook'})
+  useTemplate(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+    return this.runbookService.useTemplate(runbookId, userId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Fetch a Single Runbook By ID' })
   findOne(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
