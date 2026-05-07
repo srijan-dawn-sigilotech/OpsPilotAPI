@@ -3,11 +3,11 @@
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "compilerOptions": {
-    "assets": ["templates/**/*"],
+    "assets": [{
+      "include": "mail/templates/**/*",
+      "outDir": "dist"
+    }],
     "deleteOutDir": true,
     "plugins": ["@nestjs/swagger/plugin"]
-  },
-  "generateOptions": {
-    "spec": false
-  }
+  }, "generateOptions": { "spec": false }
 }

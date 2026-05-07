@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { ConfigService } from '@nestjs/config';
 import { SendTempPasswordMailDto } from './dto/send-temp-password-mail.dto';
@@ -6,45 +6,80 @@ import { SendTaskActivatedMailDto } from './dto/send-task-activated-mail.dto';
 
 @Injectable()
 export class MailService {
-  constructor(
-    private mailerService: MailerService,
-    private configService: ConfigService,
-  ) {}
+  private readonly logger = new Logger(MailService.name);
+  private readonly mailFrom: string;
+  private readonly appUrl: string;
+  private readonly supportUrl: string;
 
-  async sendTempPasswordMail(sendTempPasswordMailDto: SendTempPasswordMailDto) {
-    const mailFrom = this.configService.get('EMAIL_AUTH_USER');
-    return this.mailerService.sendMail({
-      from: `${sendTempPasswordMailDto.companyName} <${mailFrom}>`,
-      to: sendTempPasswordMailDto.mailTo,
+  constructor(
+    private readonly mailerService: MailerService,
+    private readonly configService: ConfigService,
+  ) {
+    this.mailFrom = this.configService.getOrThrow<string>('MAIL_FROM');
+    this.appUrl = this.configService.getOrThrow<string>('APP_URL');
+    this.supportUrl = this.configService.getOrThrow<string>('SUPPORT_URL');
+  }
+
+  async sendTempPasswordMail(dto: SendTempPasswordMailDto) {
+    await this.sendMail({ to: dto.mailTo,
+      from: `${dto.companyName} <${this.mailFrom}>`,
       subject: 'Temporary Password',
       template: 'temporary-password',
+
       context: {
-        username: sendTempPasswordMailDto.username,
-        companyName: sendTempPasswordMailDto.companyName,
-        mailTo: sendTempPasswordMailDto.mailTo,
-        tempPassword: sendTempPasswordMailDto.tempPassword,
-        loginUrl: 'http://localhost:3000',
-        supportUrl: 'http://localhost:3000/support'
+        username: dto.username,
+        companyName: dto.companyName,
+        mailTo: dto.mailTo,
+        tempPassword: dto.tempPassword,
+        loginUrl: this.appUrl,
+        supportUrl: this.supportUrl,
       },
     });
   }
 
-  async sendTaskActivatedMail(sendTaskActivatedMailDto: SendTaskActivatedMailDto) {
-    const mailFrom = this.configService.get('EMAIL_AUTH_USER');
-    return this.mailerService.sendMail({
-      from: `${sendTaskActivatedMailDto.companyName} <${mailFrom}>`,
-      to: sendTaskActivatedMailDto.mailTo,
-      subject: `Task Activated: ${sendTaskActivatedMailDto.taskName}`,
+  async sendTaskActivatedMail(dto: SendTaskActivatedMailDto) {
+    await this.sendMail({ to: dto.mailTo,
+      from: `${dto.companyName} <${this.mailFrom}>`,
+      subject: `Task Activated: ${dto.taskName}`,
       template: 'task-activated',
+
       context: {
-        operatorName: sendTaskActivatedMailDto.operatorName,
-        companyName: sendTaskActivatedMailDto.companyName,
-        runbookName: sendTaskActivatedMailDto.runbookName,
-        stageName: sendTaskActivatedMailDto.stageName,
-        taskName: sendTaskActivatedMailDto.taskName,
-        loginUrl: 'http://localhost:3000',
-        supportUrl: 'http://localhost:3000/support',
+        operatorName: dto.operatorName,
+        companyName: dto.companyName,
+        runbookName: dto.runbookName,
+        stageName: dto.stageName,
+        taskName: dto.taskName,
+        loginUrl: this.appUrl,
+        supportUrl: this.supportUrl,
       },
     });
+  }
+
+  private async sendMail(payload: {
+    to: string;
+    from: string;
+    subject: string;
+    template: string;
+    context: Record<string, unknown>;
+  }) {
+    try {
+      await this.mailerService.sendMail({
+        from: payload.from ?? this.mailFrom,
+        to: payload.to,
+        subject: payload.subject,
+        template: payload.template,
+        context: payload.context,
+      });
+
+      this.logger.log(
+        `Mail sent | template=${payload.template} | to=${payload.to}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Mail failed | template=${payload.template} | to=${payload.to}`,
+        (error as Error).stack,
+      );
+      throw new InternalServerErrorException('Failed to send email');
+    }
   }
 }
