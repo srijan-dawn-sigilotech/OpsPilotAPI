@@ -53,14 +53,17 @@ export class Runbook {
   @DeleteDateColumn()
   deletedAt: Date;
 
-  @Column({ type: 'date', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   startDate: Date;
 
-  @Column({ type: 'date', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   endDate: Date;
 
   @Column({ type: 'boolean', default: false })
   isSimulating: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  executionPaused: boolean;
 
   @OneToMany(() => Stage, (stage) => stage.runbook, { cascade: ['soft-remove'] })
   stages: Stage[];

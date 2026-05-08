@@ -15,4 +15,55 @@ import { RoleEnum } from '@/enums/role.enum';
 @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER)
 export class ExecutionController {
   constructor(private readonly executionService: ExecutionService) {}
+
+  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
+  @Get('/my-tasks')
+  @ApiOperation({ summary: 'Fetch all Runbook Details Which is Currently Executing + Assigned to Current Operator' })
+  getOperatorExecution(@CurrentUser() userId: number) {
+    return this.executionService.getOperatorExecution(userId);
+  }
+
+  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
+  @Post('/start-task/:id')
+  @ApiOperation({ summary: 'Operator will Enter taskId to Start their task' })
+  startTask(@Param('id') taskId: number, @CurrentUser() userId: number) {
+    return this.executionService.startTask(taskId, userId);
+  }
+
+  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
+  @Post('/complete-task')
+  @ApiOperation({ summary: 'Operator will Enter taskId + Feedback to Execute their task' })
+  completeTask(@Body() completeTaskDto: CompleteTaskDto, @CurrentUser() userId: number) {
+    return this.executionService.completeTask(completeTaskDto, userId);
+  }
+
+  @Post('/complete-gate')
+  @ApiOperation({ summary: 'Commander will Enter gateId + Approve / Reject to store their Decision' })
+  updateGate(@Body() completeGateDto: CompleteGateDto, @CurrentUser() userId: number) {
+    return this.executionService.updateGate(completeGateDto.gateId, completeGateDto.status, userId);
+  }
+
+  @Post(':id/start')
+  @ApiOperation({ summary: 'Send Runbook Id as Path Params to Start Runbook Execution' })
+  start(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+    return this.executionService.startExecution(runbookId, userId);
+  }
+
+  @Post(':id/stop')
+  @ApiOperation({ summary: 'Send Runbook Id as Path Params to Stop Runbook Execution' })
+  stop(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+    return this.executionService.resetExecution(runbookId, userId);
+  }
+
+  @Post(':id/pause')
+  @ApiOperation({ summary: 'Send Runbook Id as Path Params to Pause / Resume Runbook Execution' })
+  pause(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+    return this.executionService.pauseExecution(runbookId, userId);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Fetch all Runbook Details Which is Currently Executing + Created by Current Commander' })
+  getExecution(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+    return this.executionService.getExecution(runbookId, userId);
+  }
 }

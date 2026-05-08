@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
 import { SimulationService } from './simulation.service';
 import { CurrentUser } from '@/auth/current-user.decorator';
-import { CompleteTaskDto } from './dto/complete-task.dto';
-import { CompleteGateDto } from './dto/complete-gate.dto';
+import { TaskSimulationDto } from './dto/task-simulation';
+import { GateSimulationDto } from './dto/gate-simulation';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { RolesGuard } from '@/auth/roles.guard';
@@ -26,14 +26,14 @@ export class SimulationController {
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
   @Post('/complete-task')
   @ApiOperation({ summary: 'Operator will Enter taskId + Feedback to Simulate their task' })
-  completeTask(@Body() completeTaskDto: CompleteTaskDto, @CurrentUser() userId: number) {
-    return this.simulationService.completeTask(completeTaskDto.taskId, completeTaskDto.feedback, userId);
+  completeTask(@Body() taskSimulationDto: TaskSimulationDto, @CurrentUser() userId: number) {
+    return this.simulationService.completeTask(taskSimulationDto.taskId, taskSimulationDto.feedback, userId);
   }
 
   @Post('/complete-gate')
   @ApiOperation({ summary: 'Commander will Enter gateId + Approve / Reject to store their Decision' })
-  updateGate(@Body() completeGateDto: CompleteGateDto, @CurrentUser() userId: number) {
-    return this.simulationService.updateGate(completeGateDto.gateId, completeGateDto.status, userId);
+  updateGate(@Body() gateSimulationDto: GateSimulationDto, @CurrentUser() userId: number) {
+    return this.simulationService.updateGate(gateSimulationDto.gateId, gateSimulationDto.status, userId);
   }
 
   @Post(':id/start')

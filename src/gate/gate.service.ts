@@ -55,7 +55,7 @@ export class GateService {
       runbookId: 'gate.runbookId',
       stageId: 'gate.stageId',
       assignedToId: 'gate.assignedToId',
-      approved: 'gate.approved',
+      gateStatus: 'gate.gateStatus',
     };
 
     Object.entries(filterGateDto).forEach(([key, value]) => {
@@ -105,7 +105,7 @@ export class GateService {
     Object.assign(gate, {
       gateName: updateGateDto.gateName ?? gate.gateName,
       decisionMaker: updateGateDto.decisionMaker ?? gate.decisionMaker,
-      approved: updateGateDto.approved ?? gate.approved,
+      gateStatus: updateGateDto.gateStatus ?? gate.gateStatus,
       modifiedById: userId,
     });
 

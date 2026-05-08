@@ -13,23 +13,18 @@ import * as path from 'path';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         transport: {
-          host: configService.get('EMAIL_HOST'),
-          port: configService.get('EMAIL_PORT'),
+          host: configService.getOrThrow('MAIL_HOST'),
+          port: configService.getOrThrow('MAIL_PORT'),
           secure: false,
-          auth: {
-            user: configService.get('EMAIL_AUTH_USER'),
-            pass: configService.get('EMAIL_AUTH_PASSWORD'),
+          auth: { user: 'apikey',
+            pass: configService.getOrThrow('SENDGRID_API_KEY'),
           },
         },
-        defaults: {
-          from: configService.get('EMAIL_AUTH_USER'),
-        },
+        defaults: { from: configService.getOrThrow('MAIL_FROM') },
         template: {
-          dir: path.join(__dirname, '../templates/emails'),
+          dir: path.join(__dirname, './templates'),
           adapter: new HandlebarsAdapter(),
-          options: {
-            strict: true,
-          },
+          options: { strict: true },
         },
       }),
     }),

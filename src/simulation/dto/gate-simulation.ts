@@ -3,7 +3,8 @@ import { IsEnum, IsNumber } from 'class-validator';
 import { GateSimStatus } from '@/enums/simulation-status.enum';
 import { Transform } from 'class-transformer';
 
-export class CompleteGateDto {
+export class GateSimulationDto {
+    @ApiProperty()
     @IsNumber()
     gateId: number;
 

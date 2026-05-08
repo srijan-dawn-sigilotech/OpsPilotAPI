@@ -10,8 +10,9 @@ import { TaskStatus } from './entities/task-status.entity';
 import { TaskStatusEnum } from '@/enums/task-status.enum';
 import { User } from '@/users/entities/user.entity';
 import { Dependency } from './entities/dependency.entity';
-import { TaskDependencyEnum } from '@/enums/task-dependency.enum';
 import { Runbook } from '@/runbook/entities/runbook.entity';
+
+
 
 @Injectable()
 export class TaskService {
@@ -34,6 +35,8 @@ export class TaskService {
     @InjectRepository(Dependency)
     private readonly dependencyRepo: Repository<Dependency>,
   ) {}
+
+
 
   async create(dto: CreateTaskDto, userId: number) {
     const stage = await this.stageRepo.findOne({
@@ -89,7 +92,7 @@ export class TaskService {
       stageId: stage.stageId,
       taskStatusId: defaultStatus.statusId,
       assignedToId: assignedUser?.userId,
-      duration: dto.duration,
+      estimatedDuration: dto.duration,
       dependencyId: dependency?.dependencyId,
       dependencyTaskId: dependencyTask?.taskId,
       attachments: dto.attachments,
@@ -99,6 +102,8 @@ export class TaskService {
 
     return await this.taskRepo.save(task);
   }
+
+
 
   async filter(filter: FilterTaskDto, userId: number) {
     const qb = this.taskRepo.createQueryBuilder('task')
@@ -130,6 +135,8 @@ export class TaskService {
     return qb.orderBy('task.taskId', 'ASC').getMany();
   }
 
+
+
   async getAssignedTasks(runbookId: number, userId: number) {
     return this.runbookRepo.createQueryBuilder('runbook')
       .where('runbook.runbookId = :runbookId', { runbookId })
@@ -149,73 +156,7 @@ export class TaskService {
       .addOrderBy('gate.gateId', 'ASC').getOne();
   }
 
-  async changeStatus(taskId: number, status: TaskStatusEnum, userId: number) {
-    const task = await this.taskRepo.findOne({
-      where: { taskId, isDeleted: false },
-    });
-    if (!task) {
-      throw new NotFoundException('Task not found');
-    }
 
-    const statusEntity = await this.statusRepo.findOne({
-      where: { statusName: status },
-    });
-    if (!statusEntity) {
-      throw new NotFoundException('Task status not found');
-    }
-
-    if (task.dependencyTaskId &&
-      task.taskStatus.statusName === TaskStatusEnum.NOT_STARTED
-    ) {
-      throw new BadRequestException(
-        'Cannot change status of a dependent task before its predecessor is completed'
-      );
-    }
-
-    task.taskStatus = statusEntity;
-    task.modifiedById = userId;
-    await this.taskRepo.save(task);
-
-    const dependents = await this.getDependents(taskId);
-    for (const t of dependents) {
-      if (t.taskStatus?.statusName !== TaskStatusEnum.NOT_STARTED) continue;
-      let unlock = false;
-      const type = t.dependency?.dependencyName;
-
-      switch (type) {
-        case TaskDependencyEnum.FINISH_TO_START:
-          if (
-            status === TaskStatusEnum.DONE ||
-            status === TaskStatusEnum.SKIPPED
-          ) {
-            unlock = true;
-          }
-          break;
-
-        case TaskDependencyEnum.START_TO_START:
-          if (status === TaskStatusEnum.IN_PROGRESS) {
-            unlock = true;
-          }
-          break;
-      }
-
-      if (unlock) {
-        const readyStatus = await this.statusRepo.findOne({
-          where: { statusName: TaskStatusEnum.READY },
-        });
-        if (!readyStatus) {
-          throw new NotFoundException('Task status not found');
-        }
-
-        t.taskStatus = readyStatus;
-        t.taskStatusId = readyStatus.statusId;
-        const savedTask = await this.taskRepo.save(t);
-        return { currentTask: task, dependentTask: savedTask };
-      }
-    }
-
-    return task;
-  }
 
   async getDependencyOptions(taskId: number, userId: number) {
     const currentTask = await this.taskRepo.findOneBy({ taskId, createdById: userId });
@@ -244,12 +185,41 @@ export class TaskService {
     return { acyclic, cyclic };
   }
 
-  async getDependents(taskId: number) {
-    return await this.taskRepo.find({
-      where: { dependencyTaskId: taskId, isDeleted: false },
-      order: { taskId: 'ASC' },
-    });
+
+
+  async getSameDepartmentTasks(taskId: number, userId: number) {
+    const task = await this.taskRepo.findOneBy({ taskId, createdById: userId });
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+
+    return await this.taskRepo.createQueryBuilder('task')
+      .where('task.department = :department', { department: task.department })
+      .andWhere('task.runbookId = :runbookId', { runbookId: task.runbookId })
+      .andWhere('task.assignedToId IS NULL').andWhere('task.isDeleted = false')
+      .andWhere('task.taskId != :taskId', { taskId }).getCount();
   }
+
+
+
+  async assignSameDepartmentTasks(taskId: number, userId: number) {
+    const task = await this.taskRepo.findOneBy({ taskId, createdById: userId });
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+    if (!task.assignedToId) {
+      throw new BadRequestException('Current task is not assigned to anyone');
+    }
+
+    return await this.taskRepo.createQueryBuilder().update()
+      .set({ assignedToId: task.assignedToId })
+      .where('department = :department', { department: task.department })
+      .andWhere('runbookId = :runbookId', { runbookId: task.runbookId })
+      .andWhere('assignedToId IS NULL').andWhere('isDeleted = false')
+      .andWhere('taskId != :taskId', { taskId }).returning('*').execute();
+  }
+
+
 
   async findOne(taskId: number) {
     const task = await this.taskRepo.findOneBy({ taskId });
@@ -258,6 +228,8 @@ export class TaskService {
     }
     return task;
   }
+
+
 
   async update(taskId: number, dto: UpdateTaskDto, userId: number) {
     const task = await this.findOne(taskId);
@@ -343,7 +315,7 @@ export class TaskService {
       taskName: dto.taskName ?? task.taskName,
       description: dto.description ?? task.description,
       department: dto.department ?? task.department,
-      duration: dto.duration ?? task.duration,
+      estimatedDuration: dto.duration ?? task.estimatedDuration,
       attachments: dto.attachments ?? task.attachments,
       desiredOutput: dto.desiredOutput ?? task.desiredOutput,
       modifiedById: userId,
@@ -351,6 +323,8 @@ export class TaskService {
 
     return await this.taskRepo.save(task);
   }
+
+
 
   async remove(taskId: number, userId: number) {
     const task = await this.findOne(taskId);

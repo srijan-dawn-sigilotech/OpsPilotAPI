@@ -54,7 +54,16 @@ export class Task {
   assignedToId: number | null;
 
   @Column({ type: 'int', nullable: true })
-  duration: number;
+  estimatedDuration: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  actualDuration: number | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  startTime: Date | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  endTime: Date | null;
 
   @ManyToOne(() => Dependency, (dependency) => dependency.tasks, 
     { nullable: true, eager: true })
@@ -65,8 +74,8 @@ export class Task {
   @Index('idx_tasks_dependencyId')
   dependencyId: number | null;
 
-  @ManyToOne(() => Task, (task) => task.dependentTasks, {
-    nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => Task, (task) => task.dependentTasks,
+    { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'dependencyTaskId' })
   dependencyTask: Task | null;
 
@@ -90,6 +99,12 @@ export class Task {
 
   @Column({ nullable: true })
   desiredOutput: string;
+
+  @Column({ nullable: true })
+  feedbackOutput: string;
+
+  @Column({ nullable: true })
+  attachmentOutput: string;
 
   @ManyToOne(() => User, (user) => user.tasks)
   @JoinColumn({ name: 'createdById' })

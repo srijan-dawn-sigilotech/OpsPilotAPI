@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, DeepPartial, Repository } from 'typeorm';
 import { Runbook } from './entities/runbook.entity';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { UpdateRunbookDto } from './dto/update-runbook.dto';
@@ -9,6 +9,13 @@ import { RunbookStatusEnum } from '@/enums/runbook-status.enum';
 import { StageService } from '@/stage/stage.service';
 import { Stage } from '@/stage/entities/stage.entity';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { ExecutionService } from '@/execution/execution.service';
+import { Task } from '@/task/entities/task.entity';
+import { Gate } from '@/gate/entities/gate.entity';
+import { GateSimStatus, SimStatus } from '@/enums/simulation-status.enum';
+import { GateStatus } from '@/enums/gate-status.enum';
+
+
 
 @Injectable()
 export class RunbookService {
@@ -22,8 +29,18 @@ export class RunbookService {
     @InjectRepository(Stage)
     private readonly stageRepo: Repository<Stage>,
 
+    @InjectRepository(Task)
+    private readonly taskRepo: Repository<Task>,
+
+    @InjectRepository(Gate)
+    private readonly gateRepo: Repository<Gate>,
+
     private readonly stageService: StageService,
-  ) {}
+    private readonly executionService: ExecutionService,
+    private readonly dataSource: DataSource,
+  ) { }
+
+
 
   async create(dto: CreateRunbookDto, userId: number) {
     const status = await this.runbookStatusRepo.findOne({
@@ -43,6 +60,8 @@ export class RunbookService {
     return await this.runbookRepo.save(runbook);
   }
 
+
+
   async assignedRunbooks(userId: number, runbookStatus?: string) {
     const qb = this.runbookRepo.createQueryBuilder('runbook')
       .leftJoinAndSelect('runbook.runbookStatus', 'runbookStatus')
@@ -60,6 +79,8 @@ export class RunbookService {
     }
     return qb.getMany();
   }
+
+
 
   async countRunbooksByStatus(userId: number) {
     const data = await this.runbookStatusRepo
@@ -81,19 +102,28 @@ export class RunbookService {
     }, {});
   }
 
+
+
   async filter(userId: number, runbookStatus?: string) {
     return this.runbookRepo.find({
-      where: { createdById: userId, isDeleted: false,
-        ...(runbookStatus && { runbookStatus: {
-          statusName: runbookStatus.toUpperCase()
-        }})
+      where: {
+        createdById: userId, isDeleted: false,
+        ...(runbookStatus && {
+          runbookStatus: {
+            statusName: runbookStatus.toUpperCase()
+          }
+        })
       }, order: { runbookId: 'ASC' }
     });
   }
 
+
+
   async findOne(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOne({
       where: { runbookId, createdById: userId, isDeleted: false },
+      relations: ['stages', 'stages.tasks', 'stages.gates'],
+      order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' } } }
     });
 
     if (!runbook) {
@@ -101,6 +131,8 @@ export class RunbookService {
     }
     return runbook;
   }
+
+
 
   async scheduleRunbook(runbookId: number, startDate: string, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
@@ -113,7 +145,7 @@ export class RunbookService {
       throw new BadRequestException('Invalid Start Date');
     }
     if (date <= new Date()) {
-      return this.changeStatus(runbookId, RunbookStatusEnum.ACTIVE, userId);
+      return this.executionService.startExecution(runbookId, userId);
     }
 
     const upcomingStatus = await this.runbookStatusRepo.findOne({
@@ -128,28 +160,39 @@ export class RunbookService {
     return await this.runbookRepo.save(runbook);
   }
 
-  @Cron(CronExpression.EVERY_DAY_AT_8AM)
+
+
+  @Cron(CronExpression.EVERY_HOUR)
   async activateUpcomingRunbooks() {
     const activeStatus = await this.runbookStatusRepo.findOne({
-      where: { statusName: RunbookStatusEnum.ACTIVE } });
+      where: { statusName: RunbookStatusEnum.ACTIVE }
+    });
     if (!activeStatus) {
-      throw new BadRequestException('Runbook Status not Found');
+      throw new BadRequestException('Runbook Status = ACTIVE not Found');
     }
 
     const upcomingStatus = await this.runbookStatusRepo.findOne({
-      where: { statusName: RunbookStatusEnum.UPCOMING } });
+      where: { statusName: RunbookStatusEnum.UPCOMING }
+    });
     if (!upcomingStatus) {
-      throw new BadRequestException('Runbook Status not Found');
+      throw new BadRequestException('Runbook Status = UPCOMING not Found');
     }
 
-    const result = await this.runbookRepo.createQueryBuilder().update()
-      .set({ runbookStatusId: activeStatus.statusId })
-      .where('isDeleted = false').andWhere('startDate <= NOW()')
-      .andWhere('runbookStatusId = :upcomingId', {
+    const scheduledRunbooks = await this.runbookRepo
+      .createQueryBuilder('runbook')
+      .where('runbook.isDeleted = false')
+      .andWhere('runbook.startDate <= NOW()')
+      .andWhere('runbook.runbookStatusId = :upcomingId', {
         upcomingId: upcomingStatus.statusId
-      }).execute();
-    return { updated: result.affected ?? 0 };
+      }).getMany();
+
+    for (const runbook of scheduledRunbooks) {
+      await this.executionService.startExecution(runbook.runbookId, runbook.createdById);
+    }
+    return { updated: scheduledRunbooks.length };
   }
+
+
 
   async changeStatus(runbookId: number, status: string, userId: number) {
     const newStatus = status.toUpperCase() as RunbookStatusEnum;
@@ -197,6 +240,130 @@ export class RunbookService {
     return this.runbookRepo.save(runbook);
   }
 
+
+
+  async useTemplate(runbookId: number, userId: number) {
+    return this.dataSource.transaction(async manager => {
+      const runbookRepo = manager.getRepository(Runbook);
+      const stageRepo = manager.getRepository(Stage);
+      const taskRepo = manager.getRepository(Task);
+      const gateRepo = manager.getRepository(Gate);
+
+      const runbook = await runbookRepo.findOne({
+        where: { runbookId },
+        relations: { stages: { tasks: true, gates: true } },
+      });
+
+      if (!runbook) {
+        throw new NotFoundException('Runbook not found');
+      }
+      if (runbook.runbookStatus.statusName !== RunbookStatusEnum.COMPLETED) {
+        throw new BadRequestException('Only completed runbooks allowed');
+      }
+
+      const newRunbook = await runbookRepo.insert({
+        runbookName: runbook.runbookName,
+        runbookDescription: runbook.runbookDescription,
+        runbookStatusId: 1,
+        createdById: userId,
+        isSimulating: false,
+        executionPaused: false,
+      });
+
+      const newRunbookId = newRunbook.identifiers[0].runbookId;
+      const stageInsert = await stageRepo.insert(
+        runbook.stages.map(s => ({
+          stageName: s.stageName,
+          stageDescription: s.stageDescription,
+          runbookId: newRunbookId,
+          stageStatusId: 1,
+          simStatus: SimStatus.LOCKED,
+          createdById: userId,
+        })),
+      );
+
+      const stageIdMap = new Map<number, number>();
+      for (let i = 0; i < runbook.stages.length; i++) {
+        stageIdMap.set(
+          runbook.stages[i].stageId,
+          stageInsert.identifiers[i].stageId,
+        );
+      }
+
+      const allTasks = runbook.stages.flatMap(s => s.tasks ?? []);
+      const taskInsert = await taskRepo.insert(
+        allTasks.map(t => ({
+          taskName: t.taskName,
+          description: t.description,
+          department: t.department,
+          runbookId: newRunbookId,
+          stageId: stageIdMap.get(t.stageId)!,
+          taskStatusId: 1,
+          assignedToId: t.assignedToId,
+          estimatedDuration: t.estimatedDuration,
+          dependencyId: t.dependencyId,
+          simStatus: SimStatus.LOCKED,
+          attachments: t.attachments,
+          desiredOutput: t.desiredOutput,
+          createdById: userId,
+        })),
+      );
+
+      const taskIdMap = new Map<number, number>();
+      for (let i = 0; i < allTasks.length; i++) {
+        taskIdMap.set(
+          allTasks[i].taskId,
+          taskInsert.identifiers[i].taskId,
+        );
+      }
+
+      const dependencyRows = allTasks
+        .filter(t => t.dependencyTaskId)
+        .map(t => ({
+          id: taskIdMap.get(t.taskId)!,
+          dependencyTaskId: taskIdMap.get(t.dependencyTaskId!)!,
+        }));
+
+      if (dependencyRows.length) {
+        const ids: number[] = [];
+        let cases = '';
+
+        for (const r of dependencyRows) {
+          ids.push(r.id);
+          cases += `WHEN "taskId"=${r.id} THEN ${r.dependencyTaskId} `;
+        }
+
+        await taskRepo.createQueryBuilder().update(Task)
+          .set({ dependencyTaskId: () => `CASE ${cases}END` })
+          .where(`"taskId" = ANY(:ids)`, { ids }).execute();
+      }
+
+      const allGates = runbook.stages.flatMap(s => s.gates ?? []);
+      if (allGates.length) {
+        await gateRepo.insert(
+          allGates.map(g => ({
+            gateName: g.gateName,
+            decisionMaker: g.decisionMaker,
+            gateStatus: GateStatus.LOCKED,
+            simStatus: GateSimStatus.LOCKED,
+            runbookId: newRunbookId,
+            stageId: stageIdMap.get(g.stageId)!,
+            assignedToId: g.assignedToId,
+            createdById: userId,
+          })),
+        );
+      }
+
+      return await runbookRepo.findOne({
+        where: { runbookId: newRunbookId },
+        relations: { stages: { tasks: true, gates: true } },
+        order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' } } }
+      });
+    });
+  }
+
+
+
   async update(runbookId: number, dto: UpdateRunbookDto, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
     if (dto.runbookStatus) {
@@ -219,6 +386,8 @@ export class RunbookService {
 
     return await this.runbookRepo.save(runbook);
   }
+
+
 
   async remove(runbookId: number, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
