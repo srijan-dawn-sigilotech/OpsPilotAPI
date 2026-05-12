@@ -11,10 +11,6 @@ export class CompleteTaskDto {
   @IsString()
   feedbackOutput: string;
 
-  @IsOptional()
-  @IsString()
-  attachmentOutput: string;
-
   @ApiProperty({ enum: TaskStatusEnum,
     example: TaskStatusEnum.DONE })
   @Transform(({ value }) => value?.toUpperCase())

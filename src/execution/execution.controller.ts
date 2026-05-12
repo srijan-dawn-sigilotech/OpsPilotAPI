@@ -1,13 +1,14 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ExecutionService } from './execution.service';
 import { CurrentUser } from '@/auth/current-user.decorator';
 import { CompleteTaskDto } from './dto/complete-task.dto';
 import { CompleteGateDto } from './dto/complete-gate.dto';
-import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiExtraModels, ApiOperation, getSchemaPath } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { RolesGuard } from '@/auth/roles.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
+import { FilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('execution')
 @ApiBearerAuth()
@@ -32,9 +33,16 @@ export class ExecutionController {
 
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
   @Post('/complete-task')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  @ApiConsumes('multipart/form-data')
+  @ApiExtraModels(CompleteTaskDto)
+  @ApiBody({ schema: { allOf: [{ $ref: getSchemaPath(CompleteTaskDto)},
+        { type: 'object', properties: { files: { type: 'array',
+              items: { type: 'file', format: 'binary' }}}}]}})
   @ApiOperation({ summary: 'Operator will Enter taskId + Feedback to Execute their task' })
-  completeTask(@Body() completeTaskDto: CompleteTaskDto, @CurrentUser() userId: number) {
-    return this.executionService.completeTask(completeTaskDto, userId);
+  completeTask(@UploadedFiles() files: Express.Multer.File[],
+    @Body() completeTaskDto: CompleteTaskDto, @CurrentUser() userId: number) {
+    return this.executionService.completeTask(files, completeTaskDto, userId);
   }
 
   @Post('/complete-gate')

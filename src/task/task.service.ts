@@ -11,6 +11,10 @@ import { TaskStatusEnum } from '@/enums/task-status.enum';
 import { User } from '@/users/entities/user.entity';
 import { Dependency } from './entities/dependency.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity';
+import { AttachmentsService } from '@/attachments/attachments.service';
+import { AttachmentsEntityType } from '@/enums/attachments-entity-type.enum';
+import { UploadAttachmentsDto } from '@/attachments/dto/upload-attachments.dto';
+import { Attachments } from '@/attachments/entities/attachments.entity';
 
 
 
@@ -34,11 +38,13 @@ export class TaskService {
 
     @InjectRepository(Dependency)
     private readonly dependencyRepo: Repository<Dependency>,
-  ) {}
+
+    private readonly attachmentsService: AttachmentsService,
+  ) { }
 
 
 
-  async create(dto: CreateTaskDto, userId: number) {
+  async create(files: Express.Multer.File[], dto: CreateTaskDto, userId: number) {
     const stage = await this.stageRepo.findOne({
       where: { stageId: dto.stageId, isDeleted: false }
     });
@@ -95,11 +101,25 @@ export class TaskService {
       estimatedDuration: dto.duration,
       dependencyId: dependency?.dependencyId,
       dependencyTaskId: dependencyTask?.taskId,
-      attachments: dto.attachments,
       desiredOutput: dto.desiredOutput,
       createdById: userId,
     });
 
+    const savedTask = await this.taskRepo.save(task);
+    const user = await this.userRepo.findOneBy({ userId });
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    if (files?.length) {
+      const attachmentsData: UploadAttachmentsDto = {
+        entity: AttachmentsEntityType.TASK,
+        entityId: savedTask.taskId,
+        tenantId: user.company.companyId,
+        uploadedById: userId,
+      }
+      savedTask.attachments = await this.attachmentsService.uploadFiles(files, attachmentsData);
+    }
     return await this.taskRepo.save(task);
   }
 
@@ -226,15 +246,44 @@ export class TaskService {
     if (!task) {
       throw new NotFoundException('Task not found');
     }
-    return task;
+
+    const [attachments, attachmentOutput, depTask] = await Promise.all([
+      this.attachmentsService.findByIds(task.attachments ?? []),
+      this.attachmentsService.findByIds(task.attachmentOutput ?? []),
+      task.dependencyTaskId ? this.taskRepo.findOneBy({ taskId: task.dependencyTaskId }) : null,
+    ]);
+
+    const dependency = depTask ? {
+        taskId: depTask.taskId, taskName: depTask.taskName,
+        feedbackOutput: depTask.feedbackOutput ?? [],
+        attachmentOutput: this.mapAttachments(
+          await this.attachmentsService.findByIds(
+            depTask.attachmentOutput ?? [] ))} : null;
+
+    return { ...task, dependency,
+      attachments: this.mapAttachments(attachments),
+      attachmentOutput: this.mapAttachments(attachmentOutput)
+    };
   }
 
 
 
-  async update(taskId: number, dto: UpdateTaskDto, userId: number) {
-    const task = await this.findOne(taskId);
-    if (task.createdById !== userId) {
-      throw new UnauthorizedException('You did not create this task.')
+  private mapAttachments(files: Attachments[]) {
+    return files.map((file) => ({
+      fileId: file.fileId,
+      fileName: file.fileName,
+      mimeType: file.mimeType,
+      size: file.size,
+      previewUrl: `${process.env.BACKEND_URL}/attachments/${file.fileId}/preview`,
+    }));
+  }
+
+
+
+  async update(files: Express.Multer.File[], taskId: number, dto: UpdateTaskDto, userId: number) {
+    const task = await this.taskRepo.findOneBy({ taskId });
+    if (!task || task?.createdById !== userId) {
+      throw new UnauthorizedException('Task not found')
     }
 
     if (dto.stageId) {
@@ -316,20 +365,47 @@ export class TaskService {
       description: dto.description ?? task.description,
       department: dto.department ?? task.department,
       estimatedDuration: dto.duration ?? task.estimatedDuration,
-      attachments: dto.attachments ?? task.attachments,
       desiredOutput: dto.desiredOutput ?? task.desiredOutput,
       modifiedById: userId,
     });
 
+    const savedTask = await this.taskRepo.save(task);
+    const user = await this.userRepo.findOneBy({ userId });
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    const existingFileIds = task.attachments || [];
+    const removeFileIds = dto.attachmentsToRemove || [];
+    await this.attachmentsService.validateOwnership(removeFileIds, taskId, 0);
+
+    let newFileIds: number[] = [];
+    if (removeFileIds.length) {
+      await this.attachmentsService.deleteFiles(removeFileIds);
+    }
+    const remainingFileIds = existingFileIds.filter(
+      (id) => !removeFileIds.includes(id));
+
+    if (files?.length) {
+      const attachmentsData: UploadAttachmentsDto = {
+        entity: AttachmentsEntityType.TASK,
+        entityId: taskId,
+        tenantId: user.company.companyId,
+        uploadedById: userId,
+      };
+
+      newFileIds = await this.attachmentsService.uploadFiles(files, attachmentsData);
+    }
+    savedTask.attachments = [...remainingFileIds, ...newFileIds];
     return await this.taskRepo.save(task);
   }
 
 
 
   async remove(taskId: number, userId: number) {
-    const task = await this.findOne(taskId);
-    if (task.createdById !== userId) {
-      throw new UnauthorizedException('You did not create this task.')
+    const task = await this.taskRepo.findOneBy({ taskId });
+    if (!task || task?.createdById !== userId) {
+      throw new UnauthorizedException('Task not found')
     }
 
     task.isDeleted = true;

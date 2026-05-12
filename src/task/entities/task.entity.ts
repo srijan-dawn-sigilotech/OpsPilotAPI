@@ -94,8 +94,8 @@ export class Task {
   @Column({ type: 'timestamp', nullable: true })
   simCompletedAt: Date | null;
 
-  @Column({ nullable: true })
-  attachments: string;
+  @Column('int', { array: true, nullable: true })
+  attachments: number[];
 
   @Column({ nullable: true })
   desiredOutput: string;
@@ -103,8 +103,8 @@ export class Task {
   @Column({ nullable: true })
   feedbackOutput: string;
 
-  @Column({ nullable: true })
-  attachmentOutput: string;
+  @Column('int', { array: true, nullable: true })
+  attachmentOutput: number[];
 
   @ManyToOne(() => User, (user) => user.tasks)
   @JoinColumn({ name: 'createdById' })

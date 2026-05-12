@@ -1,5 +1,9 @@
-import { Post, Body, Get, Query, Param, Patch, Put, Delete, 
-  Controller, ParseIntPipe, UseGuards } from '@nestjs/common';
+import {
+  Post, Body, Get, Query, Param, Patch, Put, Delete,
+  Controller, ParseIntPipe, UseGuards,
+  UploadedFiles,
+  UseInterceptors
+} from '@nestjs/common';
 import { TaskService } from './task.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
@@ -8,8 +12,9 @@ import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RolesGuard } from '@/auth/roles.guard';
 import { RoleEnum } from '@/enums/role.enum';
-import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiExtraModels, ApiOperation, getSchemaPath } from '@nestjs/swagger';
 import { CurrentUser } from '@/auth/current-user.decorator';
+import { FilesInterceptor } from '@nestjs/platform-express';
 
 @Controller('tasks')
 @ApiBearerAuth()
@@ -19,9 +24,16 @@ export class TaskController {
   constructor(private readonly taskService: TaskService) {}
 
   @Post()
+  @UseInterceptors(FilesInterceptor('files', 10))
+  @ApiConsumes('multipart/form-data')
+  @ApiExtraModels(CreateTaskDto)
+  @ApiBody({ schema: { allOf: [{ $ref: getSchemaPath(CreateTaskDto)},
+        { type: 'object', properties: { files: { type: 'array',
+              items: { type: 'file', format: 'binary' }}}}]}})
   @ApiOperation({ summary: 'Create a new Task Under an Existing Stage' })
-  create(@Body() dto: CreateTaskDto, @CurrentUser() userId: number) {
-    return this.taskService.create(dto, userId);
+  create(@UploadedFiles() files: Express.Multer.File[],
+    @Body() dto: CreateTaskDto, @CurrentUser() userId: number) {
+    return this.taskService.create(files, dto, userId);
   }
 
   @Get()
@@ -62,10 +74,17 @@ export class TaskController {
   }
 
   @Put(':id')
+  @UseInterceptors(FilesInterceptor('files', 10))
+  @ApiConsumes('multipart/form-data')
+  @ApiExtraModels(UpdateTaskDto)
+  @ApiBody({ schema: { allOf: [{ $ref: getSchemaPath(UpdateTaskDto)},
+        { type: 'object', properties: { files: { type: 'array',
+              items: { type: 'file', format: 'binary' }}}}]}})
   @ApiOperation({ summary: 'Update a Task by ID' })
-  update(@Param('id', ParseIntPipe) taskId: number,
+  update(@UploadedFiles() files: Express.Multer.File[],
+    @Param('id', ParseIntPipe) taskId: number,
     @Body() dto: UpdateTaskDto, @CurrentUser() userId: number) {
-    return this.taskService.update(taskId, dto, userId);
+    return this.taskService.update(files, taskId, dto, userId);
   }
 
   @Delete(':id')
