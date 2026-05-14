@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, DeepPartial, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Runbook } from './entities/runbook.entity';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { UpdateRunbookDto } from './dto/update-runbook.dto';
@@ -14,6 +14,7 @@ import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
 import { GateSimStatus, SimStatus } from '@/enums/simulation-status.enum';
 import { GateStatus } from '@/enums/gate-status.enum';
+import { RunbookTemplates } from './entities/runbook-templates.entity';
 
 
 
@@ -26,19 +27,16 @@ export class RunbookService {
     @InjectRepository(RunbookStatus)
     private readonly runbookStatusRepo: Repository<RunbookStatus>,
 
+    @InjectRepository(RunbookTemplates)
+    private readonly runbookTemplatesRepo: Repository<RunbookTemplates>,
+
     @InjectRepository(Stage)
     private readonly stageRepo: Repository<Stage>,
-
-    @InjectRepository(Task)
-    private readonly taskRepo: Repository<Task>,
-
-    @InjectRepository(Gate)
-    private readonly gateRepo: Repository<Gate>,
 
     private readonly stageService: StageService,
     private readonly executionService: ExecutionService,
     private readonly dataSource: DataSource,
-  ) { }
+  ) {}
 
 
 
@@ -242,12 +240,38 @@ export class RunbookService {
 
 
 
+  async getTemplates(userId: number) {
+    return await this.runbookRepo.createQueryBuilder('r')
+    .innerJoin('runbook_templates', 't', 't.runbookId = r.runbookId')
+    .where('r.createdById = :userId', { userId })
+    .andWhere('r.isDeleted = false').getMany();
+  }
+
+  async createTemplate(runbookId: number, userId: number) {
+    const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId, isDeleted: false });
+    if (!runbook) {
+      throw new NotFoundException('Runbook Not Found');
+    }
+    if (runbook.runbookStatus.statusName !== RunbookStatusEnum.COMPLETED) {
+      throw new BadRequestException('Only Completed Runbooks can Become Templates');
+    }
+    const runbookTemplate = this.runbookTemplatesRepo.create({ runbookId });
+    return await this.runbookTemplatesRepo.save(runbookTemplate);
+  }
+
+
+
   async useTemplate(runbookId: number, userId: number) {
     return this.dataSource.transaction(async manager => {
       const runbookRepo = manager.getRepository(Runbook);
       const stageRepo = manager.getRepository(Stage);
       const taskRepo = manager.getRepository(Task);
       const gateRepo = manager.getRepository(Gate);
+
+      const runbookTemplate = await this.runbookTemplatesRepo.findOneBy({ runbookId });
+      if (!runbookTemplate) {
+        throw new NotFoundException('Runbook not Found as Template');
+      }
 
       const runbook = await runbookRepo.findOne({
         where: { runbookId },
@@ -258,7 +282,7 @@ export class RunbookService {
         throw new NotFoundException('Runbook not found');
       }
       if (runbook.runbookStatus.statusName !== RunbookStatusEnum.COMPLETED) {
-        throw new BadRequestException('Only completed runbooks allowed');
+        throw new BadRequestException('Only Completed Runbooks can Become Templates');
       }
 
       const newRunbook = await runbookRepo.insert({
@@ -299,7 +323,6 @@ export class RunbookService {
           runbookId: newRunbookId,
           stageId: stageIdMap.get(t.stageId)!,
           taskStatusId: 1,
-          assignedToId: t.assignedToId,
           estimatedDuration: t.estimatedDuration,
           dependencyId: t.dependencyId,
           simStatus: SimStatus.LOCKED,
@@ -348,7 +371,6 @@ export class RunbookService {
             simStatus: GateSimStatus.LOCKED,
             runbookId: newRunbookId,
             stageId: stageIdMap.get(g.stageId)!,
-            assignedToId: g.assignedToId,
             createdById: userId,
           })),
         );
@@ -402,6 +424,8 @@ export class RunbookService {
     runbook.isDeleted = true;
     runbook.modifiedById = userId;
     await this.runbookRepo.save(runbook);
+
+    await this.runbookTemplatesRepo.delete({ runbookId });
     return await this.runbookRepo.softRemove(runbook);
   }
 }

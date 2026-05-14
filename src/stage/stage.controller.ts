@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Put, Param, Delete, Req, ParseIntPipe, UseGuards, Query, DefaultValuePipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Put, Query, Param, Delete, ParseIntPipe, UseGuards } from '@nestjs/common';
 import { StageService } from './stage.service';
 import { CreateStageDto } from './dto/create-stage.dto';
 import { UpdateStageDto } from './dto/update-stage.dto';

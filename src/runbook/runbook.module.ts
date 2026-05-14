@@ -7,12 +7,11 @@ import { RunbookStatus } from './entities/runbook-status.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { StageModule } from '@/stage/stage.module';
 import { ExecutionModule } from '@/execution/execution.module';
-import { Gate } from '@/gate/entities/gate.entity';
-import { Task } from '@/task/entities/task.entity';
+import { RunbookTemplates } from './entities/runbook-templates.entity';
 
 @Module({
-  imports: [ StageModule, ExecutionModule, 
-    TypeOrmModule.forFeature([ Runbook, RunbookStatus, Stage, Task, Gate ])],
+  imports: [ StageModule, ExecutionModule, TypeOrmModule.forFeature([
+    Runbook, Stage, RunbookStatus, RunbookTemplates ])],
   controllers: [RunbookController],
   providers: [RunbookService],
 })

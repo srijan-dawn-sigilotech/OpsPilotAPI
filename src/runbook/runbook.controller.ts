@@ -57,6 +57,18 @@ export class RunbookController {
     return this.runbookService.countRunbooksByStatus(userId)
   }
 
+  @Get('get-templates')
+  @ApiOperation({ summary: 'Fetch all Runbooks Which are Saved as Templates' })
+  getTemplate(@CurrentUser() userId: number) {
+    return this.runbookService.getTemplates(userId);
+  }
+
+  @Patch(':id/create-template')
+  @ApiOperation({ summary: 'Use a Completed Runbook to save as a Runbook Template'})
+  createTemplate(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
+    return this.runbookService.createTemplate(runbookId, userId);
+  }
+
   @Patch(':id/use-template')
   @ApiOperation({ summary: 'Use a Completed Runbook as Template to Create a new Runbook'})
   useTemplate(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {

@@ -34,6 +34,7 @@ export class User {
 
   @ManyToOne(() => Company, (company) => company.users, { eager: true })
   @JoinColumn({ name: 'companyId' })
+  @Index('idx_users_companyId')
   company: Company;
 
   @OneToMany(() => Runbook, (runbook) => runbook.createdBy)

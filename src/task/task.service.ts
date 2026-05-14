@@ -40,7 +40,7 @@ export class TaskService {
     private readonly dependencyRepo: Repository<Dependency>,
 
     private readonly attachmentsService: AttachmentsService,
-  ) { }
+  ) {}
 
 
 
@@ -377,7 +377,7 @@ export class TaskService {
 
     const existingFileIds = task.attachments || [];
     const removeFileIds = dto.attachmentsToRemove || [];
-    await this.attachmentsService.validateOwnership(removeFileIds, taskId, 0);
+    await this.attachmentsService.validateOwnership(removeFileIds, taskId);
 
     let newFileIds: number[] = [];
     if (removeFileIds.length) {
