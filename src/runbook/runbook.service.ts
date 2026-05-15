@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { Runbook } from './entities/runbook.entity';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { UpdateRunbookDto } from './dto/update-runbook.dto';
@@ -32,6 +32,12 @@ export class RunbookService {
 
     @InjectRepository(Stage)
     private readonly stageRepo: Repository<Stage>,
+
+    @InjectRepository(Task)
+    private readonly taskRepo: Repository<Task>,
+
+    @InjectRepository(Gate)
+    private readonly gateRepo: Repository<Gate>,
 
     private readonly stageService: StageService,
     private readonly executionService: ExecutionService,
@@ -136,6 +142,21 @@ export class RunbookService {
     const runbook = await this.findOne(runbookId, userId);
     if (runbook.runbookStatus.statusName !== RunbookStatusEnum.READY) {
       throw new BadRequestException('Only READY Runbooks can be Scheduled for Upcoming');
+    }
+
+    const [unassignedTask, unassignedGate] = await Promise.all([
+      this.taskRepo.findOne({
+        where: { runbookId, assignedToId: IsNull() },
+        select: { taskId: true },
+      }),
+      this.gateRepo.findOne({
+        where: { runbookId, assignedToId: IsNull() },
+        select: { gateId: true },
+      }),
+    ]);
+
+    if (unassignedTask || unassignedGate) {
+      throw new BadRequestException('All tasks and gates must be assigned to a user before scheduling');
     }
 
     const date = new Date(startDate);
