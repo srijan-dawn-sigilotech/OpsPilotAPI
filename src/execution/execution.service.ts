@@ -78,7 +78,7 @@ export class ExecutionService {
 
     const activeStatus = await this.runbookStatusRepo.findOneBy({ statusName: RunbookStatusEnum.ACTIVE });
     if (!activeStatus) {
-      throw new BadRequestException('Runbook Status = ACTIVE not found')
+      throw new BadRequestException('Runbook Status = ACTIVE not found');
     }
 
     void (async () => {

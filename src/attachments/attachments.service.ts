@@ -65,7 +65,7 @@ export class AttachmentsService {
     return await this.attachmentsRepo.delete(fileIds);
   }
 
-  async validateOwnership(fileIds: number[], entityId: number, tenantId: number) {
+  async validateOwnership(fileIds: number[], entityId: number) {
     if (!fileIds?.length) return;
     const files = await this.attachmentsRepo.findBy({ fileId: In(fileIds) });
     if (files.length !== fileIds.length) {

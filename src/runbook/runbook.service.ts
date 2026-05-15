@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, DeepPartial, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { Runbook } from './entities/runbook.entity';
 import { CreateRunbookDto } from './dto/create-runbook.dto';
 import { UpdateRunbookDto } from './dto/update-runbook.dto';
@@ -14,6 +14,7 @@ import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
 import { GateSimStatus, SimStatus } from '@/enums/simulation-status.enum';
 import { GateStatus } from '@/enums/gate-status.enum';
+import { RunbookTemplates } from './entities/runbook-templates.entity';
 
 
 
@@ -25,6 +26,9 @@ export class RunbookService {
 
     @InjectRepository(RunbookStatus)
     private readonly runbookStatusRepo: Repository<RunbookStatus>,
+
+    @InjectRepository(RunbookTemplates)
+    private readonly runbookTemplatesRepo: Repository<RunbookTemplates>,
 
     @InjectRepository(Stage)
     private readonly stageRepo: Repository<Stage>,
@@ -38,7 +42,7 @@ export class RunbookService {
     private readonly stageService: StageService,
     private readonly executionService: ExecutionService,
     private readonly dataSource: DataSource,
-  ) { }
+  ) {}
 
 
 
@@ -140,6 +144,21 @@ export class RunbookService {
       throw new BadRequestException('Only READY Runbooks can be Scheduled for Upcoming');
     }
 
+    const [unassignedTask, unassignedGate] = await Promise.all([
+      this.taskRepo.findOne({
+        where: { runbookId, assignedToId: IsNull() },
+        select: { taskId: true },
+      }),
+      this.gateRepo.findOne({
+        where: { runbookId, assignedToId: IsNull() },
+        select: { gateId: true },
+      }),
+    ]);
+
+    if (unassignedTask || unassignedGate) {
+      throw new BadRequestException('All tasks and gates must be assigned to a user before scheduling');
+    }
+
     const date = new Date(startDate);
     if (Number.isNaN(date.getTime())) {
       throw new BadRequestException('Invalid Start Date');
@@ -194,50 +213,42 @@ export class RunbookService {
 
 
 
-  async changeStatus(runbookId: number, status: string, userId: number) {
-    const newStatus = status.toUpperCase() as RunbookStatusEnum;
-    if (!Object.values(RunbookStatusEnum).includes(newStatus)) {
-      throw new BadRequestException('Invalid Status Enum');
-    }
-
-    const runbook = await this.runbookRepo.findOne({
-      where: { runbookId, isDeleted: false },
-      relations: ['runbookStatus'],
-    });
+  async publish(runbookId: number, userId: number) {
+    const runbook = await this.runbookRepo.findOneBy({ runbookId });
     if (!runbook) {
       throw new NotFoundException('Runbook not found');
     }
 
-    const currentStatus = runbook.runbookStatus.statusName as RunbookStatusEnum;
-    const { DRAFT, READY, UPCOMING, ACTIVE, COMPLETED } = RunbookStatusEnum;
-    const transitions: Record<RunbookStatusEnum, RunbookStatusEnum[]> = {
-      [DRAFT]: [READY],
-      [READY]: [DRAFT, UPCOMING, ACTIVE],
-      [UPCOMING]: [READY, ACTIVE],
-      [ACTIVE]: [READY, COMPLETED],
-      [COMPLETED]: [],
-    };
+    const draft = await this.runbookStatusRepo.findOneByOrFail({ statusName: RunbookStatusEnum.DRAFT });
+    const ready = await this.runbookStatusRepo.findOneByOrFail({ statusName: RunbookStatusEnum.READY });
 
-    const allowed = transitions[currentStatus] || [];
-    if (!allowed.includes(newStatus)) {
-      throw new BadRequestException(
-        `Invalid transition: ${currentStatus} → ${newStatus}`,
-      );
-    }
+    if (runbook.runbookStatusId === draft.statusId)      { runbook.runbookStatus = ready; }
+    else if (runbook.runbookStatusId === ready.statusId) { runbook.runbookStatus = draft; }
+    else { throw new BadRequestException('Runbook Status != DRAFT / READY'); }
 
-    const targetStatus = await this.runbookStatusRepo.findOne({
-      where: { statusName: newStatus },
-    });
-    if (!targetStatus) {
-      throw new BadRequestException('Status not configured in DB');
-    }
-    if (targetStatus.statusName === RunbookStatusEnum.ACTIVE) {
-      runbook.startDate = new Date();
-    }
-
-    runbook.runbookStatus = targetStatus;
     runbook.modifiedById = userId;
     return this.runbookRepo.save(runbook);
+  }
+
+
+
+  async getTemplates(userId: number) {
+    return await this.runbookRepo.createQueryBuilder('r')
+    .innerJoin('runbook_templates', 't', 't.runbookId = r.runbookId')
+    .where('r.createdById = :userId', { userId })
+    .andWhere('r.isDeleted = false').getMany();
+  }
+
+  async createTemplate(runbookId: number, userId: number) {
+    const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId, isDeleted: false });
+    if (!runbook) {
+      throw new NotFoundException('Runbook Not Found');
+    }
+    if (runbook.runbookStatus.statusName !== RunbookStatusEnum.COMPLETED) {
+      throw new BadRequestException('Only Completed Runbooks can Become Templates');
+    }
+    const runbookTemplate = this.runbookTemplatesRepo.create({ runbookId });
+    return await this.runbookTemplatesRepo.save(runbookTemplate);
   }
 
 
@@ -249,6 +260,11 @@ export class RunbookService {
       const taskRepo = manager.getRepository(Task);
       const gateRepo = manager.getRepository(Gate);
 
+      const runbookTemplate = await this.runbookTemplatesRepo.findOneBy({ runbookId });
+      if (!runbookTemplate) {
+        throw new NotFoundException('Runbook not Found as Template');
+      }
+
       const runbook = await runbookRepo.findOne({
         where: { runbookId },
         relations: { stages: { tasks: true, gates: true } },
@@ -258,7 +274,7 @@ export class RunbookService {
         throw new NotFoundException('Runbook not found');
       }
       if (runbook.runbookStatus.statusName !== RunbookStatusEnum.COMPLETED) {
-        throw new BadRequestException('Only completed runbooks allowed');
+        throw new BadRequestException('Only Completed Runbooks can Become Templates');
       }
 
       const newRunbook = await runbookRepo.insert({
@@ -299,7 +315,6 @@ export class RunbookService {
           runbookId: newRunbookId,
           stageId: stageIdMap.get(t.stageId)!,
           taskStatusId: 1,
-          assignedToId: t.assignedToId,
           estimatedDuration: t.estimatedDuration,
           dependencyId: t.dependencyId,
           simStatus: SimStatus.LOCKED,
@@ -348,7 +363,6 @@ export class RunbookService {
             simStatus: GateSimStatus.LOCKED,
             runbookId: newRunbookId,
             stageId: stageIdMap.get(g.stageId)!,
-            assignedToId: g.assignedToId,
             createdById: userId,
           })),
         );
@@ -402,6 +416,8 @@ export class RunbookService {
     runbook.isDeleted = true;
     runbook.modifiedById = userId;
     await this.runbookRepo.save(runbook);
+
+    await this.runbookTemplatesRepo.delete({ runbookId });
     return await this.runbookRepo.softRemove(runbook);
   }
 }

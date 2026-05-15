@@ -18,20 +18,18 @@ export class StageService {
     @InjectRepository(Stage)
     private readonly stageRepo: Repository<Stage>,
 
-    @InjectRepository(Runbook)
-    private readonly runbookRepo: Repository<Runbook>,
-
     @InjectRepository(StageStatus)
     private readonly stageStatusRepo: Repository<StageStatus>,
 
+    @InjectRepository(Runbook)
+    private readonly runbookRepo: Repository<Runbook>,
+
     @InjectRepository(Task)
     private readonly taskRepo: Repository<Task>,
-
     private readonly taskService: TaskService,
 
     @InjectRepository(Gate)
     private readonly gateRepo: Repository<Gate>,
-
     private readonly gateService: GateService,
   ) {}
 
