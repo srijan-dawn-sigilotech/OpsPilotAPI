@@ -213,48 +213,19 @@ export class RunbookService {
 
 
 
-  async changeStatus(runbookId: number, status: string, userId: number) {
-    const newStatus = status.toUpperCase() as RunbookStatusEnum;
-    if (!Object.values(RunbookStatusEnum).includes(newStatus)) {
-      throw new BadRequestException('Invalid Status Enum');
-    }
-
-    const runbook = await this.runbookRepo.findOne({
-      where: { runbookId, isDeleted: false },
-      relations: ['runbookStatus'],
-    });
+  async publish(runbookId: number, userId: number) {
+    const runbook = await this.runbookRepo.findOneBy({ runbookId });
     if (!runbook) {
       throw new NotFoundException('Runbook not found');
     }
 
-    const currentStatus = runbook.runbookStatus.statusName as RunbookStatusEnum;
-    const { DRAFT, READY, UPCOMING, ACTIVE, COMPLETED } = RunbookStatusEnum;
-    const transitions: Record<RunbookStatusEnum, RunbookStatusEnum[]> = {
-      [DRAFT]: [READY],
-      [READY]: [DRAFT, UPCOMING, ACTIVE],
-      [UPCOMING]: [READY, ACTIVE],
-      [ACTIVE]: [READY, COMPLETED],
-      [COMPLETED]: [],
-    };
+    const draft = await this.runbookStatusRepo.findOneByOrFail({ statusName: RunbookStatusEnum.DRAFT });
+    const ready = await this.runbookStatusRepo.findOneByOrFail({ statusName: RunbookStatusEnum.READY });
 
-    const allowed = transitions[currentStatus] || [];
-    if (!allowed.includes(newStatus)) {
-      throw new BadRequestException(
-        `Invalid transition: ${currentStatus} → ${newStatus}`,
-      );
-    }
+    if (runbook.runbookStatusId === draft.statusId)      { runbook.runbookStatus = ready; }
+    else if (runbook.runbookStatusId === ready.statusId) { runbook.runbookStatus = draft; }
+    else { throw new BadRequestException('Runbook Status != DRAFT / READY'); }
 
-    const targetStatus = await this.runbookStatusRepo.findOne({
-      where: { statusName: newStatus },
-    });
-    if (!targetStatus) {
-      throw new BadRequestException('Status not configured in DB');
-    }
-    if (targetStatus.statusName === RunbookStatusEnum.ACTIVE) {
-      runbook.startDate = new Date();
-    }
-
-    runbook.runbookStatus = targetStatus;
     runbook.modifiedById = userId;
     return this.runbookRepo.save(runbook);
   }
