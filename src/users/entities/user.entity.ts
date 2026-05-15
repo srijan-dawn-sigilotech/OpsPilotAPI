@@ -1,54 +1,59 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, OneToMany, ManyToOne, JoinColumn } from 'typeorm';
+import { Entity, Index, Column, JoinColumn, OneToMany, ManyToOne,
+  PrimaryGeneratedColumn, CreateDateColumn } from 'typeorm';
 import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
+import { Attachments } from '@/attachments/entities/attachments.entity';
 
 @Entity('users')
 export class User {
-    @PrimaryGeneratedColumn()
-    userId: number;
+  @PrimaryGeneratedColumn()
+  userId: number;
 
-    @Column({ unique: true })
-    email: string;
+  @Column({ unique: true })
+  email: string;
 
-    @Column()
-    password: string;
+  @Column()
+  password: string;
 
-    @Column({ default: true })
-    isTempPass: boolean;
+  @Column({ default: true })
+  isTempPass: boolean;
 
-    @Column()
-    username: string;
+  @Column()
+  username: string;
 
-    @ManyToOne(() => Role, (role) => role.users, { eager: true })
-    @JoinColumn({ name: 'roleId' })
-    role: Role;
+  @ManyToOne(() => Role, (role) => role.users, { eager: true })
+  @JoinColumn({ name: 'roleId' })
+  role: Role;
 
-    @CreateDateColumn()
-    createdAt: Date;
+  @CreateDateColumn()
+  createdAt: Date;
 
-    @ManyToOne(() => Company, (company) => company.users, { eager: true })
-    @JoinColumn({ name: 'companyId' })
-    company: Company;
+  @ManyToOne(() => Company, (company) => company.users, { eager: true })
+  @JoinColumn({ name: 'companyId' })
+  company: Company;
 
-    @OneToMany(() => Runbook, (runbook) => runbook.createdBy)
-    runbooks: Runbook[];
+  @OneToMany(() => Runbook, (runbook) => runbook.createdBy)
+  runbooks: Runbook[];
 
-    @OneToMany(() => Stage, (stage) => stage.createdBy)
-    stages: Stage[];
+  @OneToMany(() => Stage, (stage) => stage.createdBy)
+  stages: Stage[];
 
-    @OneToMany(() => Task, (task) => task.createdBy)
-    tasks: Task[];
+  @OneToMany(() => Task, (task) => task.createdBy)
+  tasks: Task[];
 
-    @OneToMany(() => Gate, (gate) => gate.createdBy)
-    gates: Gate[];
+  @OneToMany(() => Gate, (gate) => gate.createdBy)
+  gates: Gate[];
 
-    @OneToMany(() => Task, (task) => task.assignedTo)
-    assignedTasks: Task[];
+  @OneToMany(() => Task, (task) => task.assignedTo)
+  assignedTasks: Task[];
 
-    @OneToMany(() => Gate, (gate) => gate.assignedTo)
-    assignedGates: Gate[];
+  @OneToMany(() => Gate, (gate) => gate.assignedTo)
+  assignedGates: Gate[];
+
+  @OneToMany(() => Attachments, (attachments) => attachments.uploadedBy)
+  filesUploaded: Attachments[];
 }

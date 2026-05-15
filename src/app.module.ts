@@ -1,3 +1,4 @@
+import 'multer';
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
@@ -17,6 +18,7 @@ import { TaskModule } from './task/task.module';
 import { GateModule } from './gate/gate.module';
 import { SimulationModule } from './simulation/simulation.module';
 import { ExecutionModule } from './execution/execution.module';
+import { AttachmentsModule } from './attachments/attachments.module';
 
 
 @Module({
@@ -54,6 +56,7 @@ import { ExecutionModule } from './execution/execution.module';
     GateModule,
     SimulationModule,
     ExecutionModule,
+    AttachmentsModule,
   ],
 
   controllers: [AppController],

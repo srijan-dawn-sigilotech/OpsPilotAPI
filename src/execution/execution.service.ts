@@ -15,6 +15,10 @@ import { GateStatus } from '@/enums/gate-status.enum';
 import { RunbookStatus } from '@/runbook/entities/runbook-status.entity';
 import { StageStatus } from '@/stage/entities/stage-status.entity';
 import { TaskStatus } from '@/task/entities/task-status.entity';
+import { UploadAttachmentsDto } from '@/attachments/dto/upload-attachments.dto';
+import { AttachmentsEntityType } from '@/enums/attachments-entity-type.enum';
+import { AttachmentsService } from '@/attachments/attachments.service';
+import { User } from '@/users/entities/user.entity';
 
 
 
@@ -42,7 +46,11 @@ export class ExecutionService {
     @InjectRepository(Gate)
     private readonly gateRepo: Repository<Gate>,
 
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+
     private readonly mailService: MailService,
+    private readonly attachmentsService: AttachmentsService,
   ) {}
 
 
@@ -242,7 +250,7 @@ export class ExecutionService {
 
 
 
-  async completeTask(completeTaskDto: CompleteTaskDto, userId: number) {
+  async completeTask(files: Express.Multer.File[], completeTaskDto: CompleteTaskDto, userId: number) {
     const task = await this.taskRepo.findOneBy({ taskId: completeTaskDto.taskId, assignedToId: userId });
     if (!task) {
       throw new BadRequestException(`Task ${completeTaskDto.taskId} not found`);
@@ -267,11 +275,25 @@ export class ExecutionService {
     }
 
     task.feedbackOutput = completeTaskDto?.feedbackOutput;
-    task.attachmentOutput = completeTaskDto?.attachmentOutput;
     task.taskStatus = completionStatus;
     task.endTime = new Date();
     task.actualDuration = task.startTime ? Math.ceil((task.endTime.getTime() - task.startTime.getTime()) / 60000) : null;
     const completedTask = await this.taskRepo.save(task);
+
+    const user = await this.userRepo.findOneBy({ userId });
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    if (files?.length) {
+      const attachmentsData: UploadAttachmentsDto = {
+        entity: AttachmentsEntityType.TASK_OUTPUT,
+        entityId: completedTask.taskId,
+        tenantId: user.company.companyId,
+        uploadedById: userId,
+      }
+      completedTask.attachmentOutput = await this.attachmentsService.uploadFiles(files, attachmentsData);
+    }
 
     void (async () => {
       const dependents = await this.taskRepo.find({
@@ -286,7 +308,7 @@ export class ExecutionService {
       await this.recalculateStage(task.stageId);
     })().catch(console.error);
 
-    return completedTask;
+    return await this.taskRepo.save(completedTask);
   }
 
 

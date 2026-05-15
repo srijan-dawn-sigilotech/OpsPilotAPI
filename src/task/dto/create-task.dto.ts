@@ -19,7 +19,7 @@ export class CreateTaskDto {
 
   @IsOptional()
   @IsNumber()
-  assignedToId?: number | null;
+  assignedToId?: number;
 
   @IsOptional()
   @IsNumber()
@@ -34,11 +34,7 @@ export class CreateTaskDto {
 
   @ValidateIf((o) => o.dependency != null)
   @IsNumber()
-  dependencyTaskId?: number | null;
-
-  @IsOptional()
-  @IsString()
-  attachments?: string;
+  dependencyTaskId?: number;
 
   @IsOptional()
   @IsString()
