@@ -5,7 +5,7 @@
   "compilerOptions": {
     "assets": [{
       "include": "mail/templates/**/*",
-      "outDir": "dist"
+      "outDir": "dist/src"
     }],
     "deleteOutDir": true,
     "plugins": ["@nestjs/swagger/plugin"]

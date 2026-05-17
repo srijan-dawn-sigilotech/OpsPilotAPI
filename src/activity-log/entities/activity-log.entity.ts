@@ -1,31 +1,35 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from 'typeorm';
-import { ActivityModule } from '@/enums/activity-module.enum';
-import { ActivityAction } from '@/enums/activity-action.enum';
-import { ActivitySummary } from '@/enums/activity-summary.enum';
+import { Entity, PrimaryGeneratedColumn, Column, Index, CreateDateColumn } from 'typeorm';
 
-@Entity('activity_logs')
+@Entity('activity_log')
 export class ActivityLog {
-    @PrimaryGeneratedColumn()
-    activityLogId: number;
+  @PrimaryGeneratedColumn()
+  id: number;
 
-    @Column({ type: 'enum', enum: ActivityModule })
-    module: ActivityModule;
+  @Column()
+  @Index('idx_activity_log_runbookId')
+  runbookId: number;
 
-    @Column()
-    entityId: number;
+  @Column()
+  entityId: number;
 
-    @Column({ type: 'enum', enum: ActivityAction })
-    action: ActivityAction;
+  @Column()
+  entityName: string;
 
-    @Column({ type: 'enum', enum: ActivitySummary })
-    activitySummary: ActivitySummary;
+  @Column()
+  entityType: string;
 
-    @Column()
-    changedBy: string;
+  @Column()
+  action: string;
 
-    @CreateDateColumn()
-    changedAt: Date;
+  @Column()
+  message: string;
 
-    @Column({ type: 'jsonb', nullable: true })
-    metadata: Record<string, any>;
+  @Column({ type: 'jsonb', nullable: true })
+  metadata: Record<string, any>;
+
+  @Column()
+  performedBy: string;  // name
+
+  @CreateDateColumn()
+  performedAt: Date;
 }

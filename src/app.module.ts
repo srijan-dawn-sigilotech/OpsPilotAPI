@@ -1,15 +1,13 @@
 import 'multer';
 import { Module } from '@nestjs/common';
-import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AuthModule } from './auth/auth.module';
 import { RunbookModule } from './runbook/runbook.module';
 import { ActivityLogModule } from './activity-log/activity-log.module';
-import { ActivityInterceptor } from './activity-log/activity-log.interceptor';
 import { MailModule } from './mail/mail.module';
 import { PasswordModule } from './password/password.module';
 import { UsersModule } from './users/users.module';
@@ -19,6 +17,11 @@ import { GateModule } from './gate/gate.module';
 import { SimulationModule } from './simulation/simulation.module';
 import { ExecutionModule } from './execution/execution.module';
 import { AttachmentsModule } from './attachments/attachments.module';
+import { validationSchema } from './config/env.validation';
+import databaseConfig from './config/database.config';
+import mailConfig from './config/mail.config';
+import { WorkerModule } from './activity-log/worker/worker.module';
+
 
 
 @Module({
@@ -27,23 +30,15 @@ import { AttachmentsModule } from './attachments/attachments.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env'],
+      validationSchema,
+      load: [databaseConfig, mailConfig],
     }),
 
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        host: configService.get('POSTGRES_HOST'),
-        port: configService.get('POSTGRES_PORT'),
-        username: configService.get('POSTGRES_USERNAME'),
-        password: configService.get('POSTGRES_PASSWORD'),
-        database: configService.get('POSTGRES_DATABASE'),
-        synchronize: false,
-        entities: ['dist/**/*.entity.js'],
-        migrations: ['dist/migrations/**/*.js'],
-        subscribers: ['dist/subscriber/**/*.js'],
-    })}),
+      inject: [databaseConfig.KEY],
+      useFactory: (dbConfig) => dbConfig,
+    }),
 
     AuthModule,
     ActivityLogModule,
@@ -57,12 +52,11 @@ import { AttachmentsModule } from './attachments/attachments.module';
     SimulationModule,
     ExecutionModule,
     AttachmentsModule,
+    WorkerModule,
   ],
 
   controllers: [AppController],
-  providers: [AppService, {
-    provide: APP_INTERCEPTOR,
-    useClass: ActivityInterceptor
-  }]})
+  providers: [AppService]
+})
 
 export class AppModule {}

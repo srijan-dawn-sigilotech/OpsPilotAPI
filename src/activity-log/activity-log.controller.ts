@@ -1,12 +1,20 @@
-import { Controller, Get, Param } from '@nestjs/common';
-import { ActivityLogService } from './activity-log.service';
-import { ActivityLog } from './entities/activity-log.entity';
+import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { openSearchClient } from './worker/activity-log.processor';
+import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 @Controller('activity-log')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 export class ActivityLogController {
-  constructor(private readonly activityLogService: ActivityLogService) {}
+  @Get(':runbookId')
+  async getLogs(@Param('runbookId') runbookId: number) {
+    const result = await openSearchClient.search({
+      index: 'activity-log', body: {
+        query: { term: { runbookId }},
+        sort: [{ createdAt: 'desc' }],
+    }});
 
-  @Get()
-  findAll() {
-    return this.activityLogService.findAll();
-  }}
+    return result.body.hits.hits.map((hit) => hit._source);
+  }
+}

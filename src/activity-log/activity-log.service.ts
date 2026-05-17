@@ -1,32 +1,71 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { ActivityLog } from './entities/activity-log.entity';
-import { CreateActivityLogDto } from './dto/create-activity-log.dto';
+import { ActivityLogQueue } from './activity-log.queue';
+import { ActivityAction } from '@/enums/activity-action.enum';
+import { EntityType } from '@/enums/entity-type.enum';
 
 @Injectable()
 export class ActivityLogService {
+  constructor(private readonly queue: ActivityLogQueue) {}
 
-  constructor(
-    @InjectRepository(ActivityLog)
-    private activityRepo: Repository<ActivityLog>,
-  ) {}
+  async log(payload: {
+    runbookId: number;
+    entityId: number;
+    entityName: string;
+    entityType: EntityType;
+    action: ActivityAction;
+    meta?: any;
+  }) {
+    const message = this.buildMessage(payload);
 
-  async create(dto: CreateActivityLogDto) {
-    const log = this.activityRepo.create(dto);
-    return this.activityRepo.save(log);
-  }
-
-  async findAll() {
-    return this.activityRepo.find({
-      order: { changedAt: 'DESC' },
+    await this.queue.addLog({
+      ...payload,
+      message,
+      performedAt: new Date(),
     });
   }
 
-  async findByEntity(module: ActivityLog['module'], entityId: number) {
-    return this.activityRepo.find({
-      where: { module, entityId },
-      order: { changedAt: 'DESC' },
-    });
+  private buildMessage(payload: any): string {
+    const { entityType, entityName, action, meta } = payload;
+
+    switch (action) {
+      case ActivityAction.CREATED:
+        return `${entityType.toLowerCase()} ${entityName} created`;
+
+      case ActivityAction.UPDATED:
+        return `${entityType.toLowerCase()} ${entityName} updated`;
+
+      case ActivityAction.DELETED:
+        return `${entityType.toLowerCase()} ${entityName} deleted`;
+
+      case ActivityAction.ASSIGNED:
+        return `${entityType.toLowerCase()} ${entityName} is assigned to user`;
+
+      case ActivityAction.TASK_STARTED:
+        return `task ${entityName} started`;
+
+      case ActivityAction.TASK_COMPLETED:
+        return `task ${entityName} completed`;
+
+      case ActivityAction.GATE_COMPLETED:
+        return `decision gate ${entityName} completed`;
+
+      case ActivityAction.SIMULATION_STARTED:
+        return `runbook ${entityName} started simulation`;
+
+      case ActivityAction.SIMULATION_COMPLETED:
+        return `runbook ${entityName} completed simulation`;
+
+      case ActivityAction.SCHEDULED:
+        return `runbook ${entityName} scheduled to start on ${meta?.date}`;
+
+      case ActivityAction.EXECUTION_STARTED:
+        return `runbook ${entityName} started execution`;
+
+      case ActivityAction.EXECUTION_COMPLETED:
+        return `runbook ${entityName} completed execution`;
+
+      default:
+        return `${entityType} ${entityName} ${action}`;
+    }
   }
 }

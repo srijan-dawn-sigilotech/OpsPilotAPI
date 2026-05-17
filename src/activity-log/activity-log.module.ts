@@ -1,14 +1,18 @@
 import { Module } from '@nestjs/common';
-import { ActivityLogService } from './activity-log.service';
-import { ActivityLogController } from './activity-log.controller';
+import { BullModule } from '@nestjs/bullmq';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ActivityLog } from './entities/activity-log.entity';
-import { ActivityInterceptor } from './activity-log.interceptor';
+import { ActivityLogService } from './activity-log.service';
+import { ActivityLogController } from './activity-log.controller';
+import { ActivityLogQueue } from './activity-log.queue';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ActivityLog])],
+  imports: [
+    TypeOrmModule.forFeature([ActivityLog]),
+    BullModule.registerQueue({ name: 'activity-log' }),
+  ],
+  providers: [ActivityLogService, ActivityLogQueue],
   controllers: [ActivityLogController],
-  providers: [ActivityLogService, ActivityInterceptor],
-  exports: [ActivityLogService, ActivityInterceptor],
+  exports: [ActivityLogService],
 })
 export class ActivityLogModule {}
