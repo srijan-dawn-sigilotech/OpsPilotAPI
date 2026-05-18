@@ -10,10 +10,13 @@ import { ExecutionModule } from '@/execution/execution.module';
 import { RunbookTemplates } from './entities/runbook-templates.entity';
 import { Gate } from '@/gate/entities/gate.entity';
 import { Task } from '@/task/entities/task.entity';
+import { ActivityLogModule } from '@/activity-log/activity-log.module';
+
 
 @Module({
-  imports: [ StageModule, ExecutionModule, TypeOrmModule.forFeature([
-    Runbook, Stage, Task, Gate, RunbookStatus, RunbookTemplates ])],
+  imports: [ StageModule, ExecutionModule, ActivityLogModule,
+    TypeOrmModule.forFeature([
+      Runbook, Stage, Task, Gate, RunbookStatus, RunbookTemplates ])],
   controllers: [RunbookController],
   providers: [RunbookService],
 })

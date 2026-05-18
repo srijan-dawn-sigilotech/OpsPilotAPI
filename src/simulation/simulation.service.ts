@@ -7,6 +7,8 @@ import { MailService } from '@/mail/mail.service';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { Task } from '@/task/entities/task.entity';
+import { ActivityLogService } from '@/activity-log/activity-log.service';
+import { ActivityAction } from '@/enums/activity-action.enum';
 
 
 
@@ -26,6 +28,7 @@ export class SimulationService {
     private readonly gateRepo: Repository<Gate>,
 
     private readonly mailService: MailService,
+    private readonly activityLogService: ActivityLogService,
   ) {}
 
 
@@ -66,7 +69,41 @@ export class SimulationService {
     })().catch(console.error);
 
     runbook.isSimulating = true;
-    return await this.runbookRepo.save(runbook);
+    const startSimulation = await this.runbookRepo.save(runbook);
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.SIMULATION_STARTED,
+      message: `Runbook "${runbook.runbookName}" has Started Simulation`,
+      performedById: userId,
+      metadata: { startSimulation },
+    });
+
+    return startSimulation;
+  }
+
+
+
+  async stopSimulation(runbookId: number, userId: number) {
+    const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId });
+    if (!runbook) {
+      throw new BadRequestException('Runbook not found');
+    }
+    const stopSimulation = await this.resetSimulation(runbookId, userId);
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.SIMULATION_STOPPED,
+      message: `Runbook "${runbook.runbookName}" has Stopped Simulation`,
+      performedById: userId,
+      metadata: { stopSimulation },
+    });
+
+    return stopSimulation;
   }
 
 
@@ -169,6 +206,16 @@ export class SimulationService {
     task.simCompletedAt = new Date();
     const simulatedTask = await this.taskRepo.save(task);
 
+    this.activityLogService.log({
+      runbookId: task.runbookId,
+      entityId: task.taskId,
+      entityName: task.taskName,
+      action: ActivityAction.TASK_SIMULATION,
+      message: `Task "${task.taskName}" has been Simulated`,
+      performedById: userId,
+      metadata: { simulatedTask },
+    });
+
     void (async () => {
       await this.unlockDependents(taskId);
       await this.recalculateStage(task.stageId);
@@ -245,7 +292,7 @@ export class SimulationService {
 
     if (gate.simStatus !== GateSimStatus.ACTIVE) return;
     gate.simStatus = status;
-    const completedGate = await this.gateRepo.save(gate);
+    const simulatedGate = await this.gateRepo.save(gate);
 
     void (async () => {
       const stageId = gate.stageId;
@@ -262,7 +309,17 @@ export class SimulationService {
       await this.checkSimulationEnd(gate.runbookId);
     })().catch(console.error);
 
-    return completedGate;
+    this.activityLogService.log({
+      runbookId: gate.runbookId,
+      entityId: gate.gateId,
+      entityName: gate.gateName,
+      action: ActivityAction.GATE_SIMULATION,
+      message: `Gate "${gate.gateName}" has been Simulated`,
+      performedById: userId,
+      metadata: { simulatedGate },
+    });
+
+    return simulatedGate;
   }
 
 
@@ -270,9 +327,19 @@ export class SimulationService {
   async checkSimulationEnd(runbookId: number) {
     const stages = await this.stageRepo.findBy({ runbookId });
     const allDone = stages.every(s => s.simStatus === SimStatus.DONE);
-    if (allDone) {
-      await this.runbookRepo.update(runbookId, { isSimulating: false });
-    }
+    if (!allDone) return;
+    await this.runbookRepo.update(runbookId, { isSimulating: false });
+    const runbook = await this.runbookRepo.findOneByOrFail({ runbookId });
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.SIMULATION_COMPLETED,
+      message: `Runbook "${runbook.runbookName}" has Completed Simulation`,
+      performedById: runbook.createdById,
+      metadata: { runbook },
+    });
   }
 
 

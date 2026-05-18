@@ -19,6 +19,8 @@ import { UploadAttachmentsDto } from '@/attachments/dto/upload-attachments.dto';
 import { AttachmentsEntityType } from '@/enums/attachments-entity-type.enum';
 import { AttachmentsService } from '@/attachments/attachments.service';
 import { User } from '@/users/entities/user.entity';
+import { ActivityLogService } from '@/activity-log/activity-log.service';
+import { ActivityAction } from '@/enums/activity-action.enum';
 
 
 
@@ -51,6 +53,7 @@ export class ExecutionService {
 
     private readonly mailService: MailService,
     private readonly attachmentsService: AttachmentsService,
+    private readonly activityLogService: ActivityLogService,
   ) {}
 
 
@@ -95,7 +98,41 @@ export class ExecutionService {
 
     runbook.startDate = new Date();
     runbook.runbookStatus = activeStatus;
-    return await this.runbookRepo.save(runbook);
+    const startExecution = await this.runbookRepo.save(runbook);
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.EXECUTION_STARTED,
+      message: `Runbook "${runbook.runbookName}" has Started Execution`,
+      performedById: userId,
+      metadata: { startExecution },
+    });
+
+    return startExecution;
+  }
+
+
+
+  async stopExecution(runbookId: number, userId: number) {
+    const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId });
+    if (!runbook) {
+      throw new BadRequestException('Runbook not found');
+    }
+    const stopExecution = await this.resetExecution(runbookId, userId);
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.EXECUTION_STOPPED,
+      message: `Runbook "${runbook.runbookName}" has Stopped Execution`,
+      performedById: userId,
+      metadata: { stopExecution },
+    });
+
+    return stopExecution;
   }
 
 
@@ -132,7 +169,19 @@ export class ExecutionService {
     }
 
     runbook.executionPaused = !runbook.executionPaused;
-    return await this.runbookRepo.save(runbook);
+    const pausedExecution = await this.runbookRepo.save(runbook);
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.EXECUTION_PAUSED,
+      message: `Runbook "${runbook.runbookName}" has Paused Execution`,
+      performedById: userId,
+      metadata: { pausedExecution },
+    });
+
+    return pausedExecution;
   }
 
 
@@ -245,7 +294,19 @@ export class ExecutionService {
 
     task.startTime = new Date();
     task.taskStatus = inProgressStatus;
-    return await this.taskRepo.save(task);
+    const startTask = await this.taskRepo.save(task);
+
+    this.activityLogService.log({
+      runbookId: task.runbookId,
+      entityId: task.taskId,
+      entityName: task.taskName,
+      action: ActivityAction.TASK_STARTED,
+      message: `Task "${task.taskName}" has Started Execution`,
+      performedById: userId,
+      metadata: { startTask },
+    });
+
+    return startTask;
   }
 
 
@@ -308,7 +369,18 @@ export class ExecutionService {
       await this.recalculateStage(task.stageId);
     })().catch(console.error);
 
-    return await this.taskRepo.save(completedTask);
+    await this.taskRepo.save(task);
+    this.activityLogService.log({
+      runbookId: task.runbookId,
+      entityId: task.taskId,
+      entityName: task.taskName,
+      action: ActivityAction.TASK_COMPLETED,
+      message: `Task "${task.taskName}" has Completed Execution`,
+      performedById: userId,
+      metadata: { completedTask },
+    });
+
+    return completedTask;
   }
 
 
@@ -403,6 +475,16 @@ export class ExecutionService {
       await this.checkExecutionEnd(gate.runbookId);
     })().catch(console.error);
 
+    this.activityLogService.log({
+      runbookId: gate.runbookId,
+      entityId: gate.gateId,
+      entityName: gate.gateName,
+      action: ActivityAction.GATE_COMPLETED,
+      message: `Gate "${gate.gateName}" has Completed Execution`,
+      performedById: userId,
+      metadata: { completedGate },
+    });
+
     return completedGate;
   }
 
@@ -426,6 +508,16 @@ export class ExecutionService {
     runbook.endDate = new Date();
     runbook.runbookStatus = completedStatus;
     await this.runbookRepo.save(runbook);
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.EXECUTION_COMPLETED,
+      message: `Runbook "${runbook.runbookName}" has Completed Execution`,
+      performedById: runbook.createdById,
+      metadata: { runbook },
+    });
   }
 
 

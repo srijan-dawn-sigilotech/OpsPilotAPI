@@ -9,11 +9,12 @@ import { TaskModule } from '@/task/task.module';
 import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
 import { GateModule } from '@/gate/gate.module';
+import { ActivityLogModule } from '@/activity-log/activity-log.module';
 
 @Module({
   imports: [TypeOrmModule.forFeature([
     Stage, StageStatus, Runbook, Task, Gate
-  ]), TaskModule, GateModule ],
+  ]), TaskModule, GateModule, ActivityLogModule ],
   controllers: [StageController],
   providers: [StageService],
   exports: [StageService],

@@ -5,9 +5,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Stage } from '@/stage/entities/stage.entity';
 import { User } from '@/users/entities/user.entity';
 import { Gate } from './entities/gate.entity';
+import { ActivityLogModule } from '@/activity-log/activity-log.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Gate, Stage, User])],
+  imports: [ ActivityLogModule,
+    TypeOrmModule.forFeature([Gate, Stage, User])],
   controllers: [GateController],
   providers: [GateService],
   exports: [GateService],

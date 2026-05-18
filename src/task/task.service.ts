@@ -15,6 +15,8 @@ import { AttachmentsService } from '@/attachments/attachments.service';
 import { AttachmentsEntityType } from '@/enums/attachments-entity-type.enum';
 import { UploadAttachmentsDto } from '@/attachments/dto/upload-attachments.dto';
 import { Attachments } from '@/attachments/entities/attachments.entity';
+import { ActivityLogService } from '@/activity-log/activity-log.service';
+import { ActivityAction } from '@/enums/activity-action.enum';
 
 
 
@@ -40,6 +42,7 @@ export class TaskService {
     private readonly dependencyRepo: Repository<Dependency>,
 
     private readonly attachmentsService: AttachmentsService,
+    private readonly activityLogService: ActivityLogService,
   ) {}
 
 
@@ -120,7 +123,19 @@ export class TaskService {
       }
       savedTask.attachments = await this.attachmentsService.uploadFiles(files, attachmentsData);
     }
-    return await this.taskRepo.save(task);
+    await this.taskRepo.save(savedTask);
+
+    this.activityLogService.log({
+      runbookId: task.runbookId,
+      entityId: task.taskId,
+      entityName: task.taskName,
+      action: ActivityAction.TASK_CREATED,
+      message: `Task "${task.taskName}" was Created`,
+      performedById: userId,
+      metadata: { task },
+    });
+
+    return savedTask;
   }
 
 
@@ -222,21 +237,74 @@ export class TaskService {
 
 
 
+  async assignTask(taskId: number, userId: number, assigneeId: number) {
+    const task = await this.taskRepo.findOneBy({ taskId, createdById: userId });
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+
+    const assignee = await this.userRepo.findOneBy({ userId: assigneeId });
+    if (!assignee) {
+      throw new NotFoundException('Assignee not found');
+    }
+
+    task.assignedToId = assigneeId;
+    task.modifiedById = userId;
+    const savedTask = await this.taskRepo.save(task);
+
+    this.activityLogService.log({
+      runbookId: task.runbookId,
+      entityId: task.taskId,
+      entityName: task.taskName,
+      action: ActivityAction.TASK_ASSIGNED_TO_USER,
+      message: `Task "${task.taskName}" was Assigned to ${assignee.username}`,
+      performedById: userId,
+      metadata: { savedTask },
+    });
+
+    return savedTask;
+  }
+
+
+
   async assignSameDepartmentTasks(taskId: number, userId: number) {
     const task = await this.taskRepo.findOneBy({ taskId, createdById: userId });
     if (!task) {
       throw new NotFoundException('Task not found');
     }
+
     if (!task.assignedToId) {
-      throw new BadRequestException('Current task is not assigned to anyone');
+      throw new BadRequestException('Current task is not assigned');
     }
 
-    return await this.taskRepo.createQueryBuilder().update()
-      .set({ assignedToId: task.assignedToId })
+    const assigneeId = task.assignedToId;
+    const tasksToUpdate = await this.taskRepo.findBy({
+        department: task.department,
+        runbookId: task.runbookId,
+        assignedToId: undefined,
+        isDeleted: false,
+    });
+
+    const taskNames = tasksToUpdate.map(t => t.taskName);
+    const result = await this.taskRepo.createQueryBuilder()
+      .update().set({ assignedToId: assigneeId })
       .where('department = :department', { department: task.department })
       .andWhere('runbookId = :runbookId', { runbookId: task.runbookId })
-      .andWhere('assignedToId IS NULL').andWhere('isDeleted = false')
-      .andWhere('taskId != :taskId', { taskId }).returning('*').execute();
+      .andWhere('assignedToId IS NULL').andWhere('isDeleted = false').execute();
+
+    const assignee = await this.userRepo.findOneBy({ userId: assigneeId });
+    await this.activityLogService.log({
+      runbookId: task.runbookId,
+      entityId: task.taskId,
+      entityName: task.taskName,
+      action: ActivityAction.TASK_ASSIGNED_TO_USER,
+      message: `Tasks ${taskNames.join(', ')} were Assigned to ${assignee?.username}`,
+      performedById: userId,
+      metadata: { assignedToId: assigneeId,
+        affectedTaskIds: tasksToUpdate.map(t => t.taskId),
+    }});
+
+    return result;
   }
 
 
@@ -397,7 +465,19 @@ export class TaskService {
       newFileIds = await this.attachmentsService.uploadFiles(files, attachmentsData);
     }
     savedTask.attachments = [...remainingFileIds, ...newFileIds];
-    return await this.taskRepo.save(task);
+    await this.taskRepo.save(savedTask);
+
+    this.activityLogService.log({
+      runbookId: task.runbookId,
+      entityId: task.taskId,
+      entityName: task.taskName,
+      action: ActivityAction.TASK_UPDATED,
+      message: `Task "${task.taskName}" was Updated`,
+      performedById: userId,
+      metadata: { task },
+    });
+
+    return savedTask;
   }
 
 
@@ -411,6 +491,17 @@ export class TaskService {
     task.isDeleted = true;
     task.modifiedById = userId;
     await this.taskRepo.save(task);
+
+    this.activityLogService.log({
+      runbookId: task.runbookId,
+      entityId: task.taskId,
+      entityName: task.taskName,
+      action: ActivityAction.TASK_DELETED,
+      message: `Task "${task.taskName}" was Deleted`,
+      performedById: userId,
+      metadata: { task },
+    });
+
     return await this.taskRepo.softRemove(task);
   }
 }

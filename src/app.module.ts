@@ -1,6 +1,5 @@
 import 'multer';
 import { Module } from '@nestjs/common';
-import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -9,7 +8,6 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { AuthModule } from './auth/auth.module';
 import { RunbookModule } from './runbook/runbook.module';
 import { ActivityLogModule } from './activity-log/activity-log.module';
-import { ActivityInterceptor } from './activity-log/activity-log.interceptor';
 import { MailModule } from './mail/mail.module';
 import { PasswordModule } from './password/password.module';
 import { UsersModule } from './users/users.module';
@@ -60,9 +58,7 @@ import { AttachmentsModule } from './attachments/attachments.module';
   ],
 
   controllers: [AppController],
-  providers: [AppService, {
-    provide: APP_INTERCEPTOR,
-    useClass: ActivityInterceptor
-  }]})
+  providers: [AppService],
+})
 
 export class AppModule {}

@@ -45,7 +45,7 @@ export class SimulationController {
   @Post(':id/stop')
   @ApiOperation({ summary: 'Send Runbook Id as Path Params to Stop Runbook Simulation' })
   stop(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
-    return this.simulationService.resetSimulation(runbookId, userId);
+    return this.simulationService.stopSimulation(runbookId, userId);
   }
 
   @Get(':id')

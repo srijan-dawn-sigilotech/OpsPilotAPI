@@ -2,31 +2,39 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ActivityLog } from './entities/activity-log.entity';
-import { CreateActivityLogDto } from './dto/create-activity-log.dto';
+import { ActivityAction } from '@/enums/activity-action.enum';
+import { User } from '@/users/entities/user.entity';
 
 @Injectable()
 export class ActivityLogService {
-
   constructor(
     @InjectRepository(ActivityLog)
-    private activityRepo: Repository<ActivityLog>,
+    private readonly repo: Repository<ActivityLog>,
+
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
   ) {}
 
-  async create(dto: CreateActivityLogDto) {
-    const log = this.activityRepo.create(dto);
-    return this.activityRepo.save(log);
+  async log(input: {
+    runbookId: number;
+    entityId: number;
+    entityName: string;
+    action: ActivityAction;
+    message: string;
+    performedById: number;
+    metadata?: Record<string, any>;
+  }) {
+
+    const { performedById, ...rest } = input;
+    const user = await this.userRepo.findOneByOrFail({ userId: performedById });
+    return this.repo.insert({ ...rest, performedBy: user.username, performedById });
   }
 
-  async findAll() {
-    return this.activityRepo.find({
-      order: { changedAt: 'DESC' },
+  async showActivityLog(runbookId: number) {
+    const logs = await this.repo.find({
+      where: { runbookId },
+      order: { performedAt: 'DESC' },
     });
-  }
-
-  async findByEntity(module: ActivityLog['module'], entityId: number) {
-    return this.activityRepo.find({
-      where: { module, entityId },
-      order: { changedAt: 'DESC' },
-    });
+    return logs.map(({ metadata, ...rest }) => rest);
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { Runbook } from './entities/runbook.entity';
@@ -15,6 +15,8 @@ import { Gate } from '@/gate/entities/gate.entity';
 import { GateSimStatus, SimStatus } from '@/enums/simulation-status.enum';
 import { GateStatus } from '@/enums/gate-status.enum';
 import { RunbookTemplates } from './entities/runbook-templates.entity';
+import { ActivityLogService } from '@/activity-log/activity-log.service';
+import { ActivityAction } from '@/enums/activity-action.enum';
 
 
 
@@ -41,27 +43,40 @@ export class RunbookService {
 
     private readonly stageService: StageService,
     private readonly executionService: ExecutionService,
+    private readonly activityLogService: ActivityLogService,
     private readonly dataSource: DataSource,
   ) {}
 
 
 
   async create(dto: CreateRunbookDto, userId: number) {
-    const status = await this.runbookStatusRepo.findOne({
-      where: { statusName: RunbookStatusEnum.DRAFT },
+    const status = await this.runbookStatusRepo.findOneBy({
+      statusName: RunbookStatusEnum.DRAFT
     });
     if (!status) {
-      throw new InternalServerErrorException('Runbook Status not Found');
+      throw new NotFoundException('Runbook Status = DRAFT not Found');
     }
 
-    const runbook = this.runbookRepo.create({
-      runbookName: dto.runbookName,
-      runbookDescription: dto.description,
-      startDate: dto.startDate,
-      runbookStatusId: status.statusId,
-      createdById: userId,
+    const runbook = await this.runbookRepo.save(
+      this.runbookRepo.create({
+        runbookName: dto.runbookName,
+        runbookDescription: dto.description,
+        startDate: dto.startDate,
+        runbookStatusId: status.statusId,
+        createdById: userId,
+    }));
+
+    this.activityLogService.log({
+      runbookId: runbook.runbookId,
+      entityId: runbook.runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.RUNBOOK_CREATED,
+      message: `Runbook "${runbook.runbookName}" was Created`,
+      performedById: userId,
+      metadata: { runbook },
     });
-    return await this.runbookRepo.save(runbook);
+
+    return runbook;
   }
 
 
@@ -126,13 +141,10 @@ export class RunbookService {
   async findOne(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOne({
       where: { runbookId, createdById: userId, isDeleted: false },
-      relations: ['stages', 'stages.tasks', 'stages.gates'],
+      relations: { stages: { tasks: true, gates: true } },
       order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' } } }
     });
-
-    if (!runbook) {
-      throw new NotFoundException('Runbook not found');
-    }
+    if (!runbook) { throw new NotFoundException('Runbook not found'); }
     return runbook;
   }
 
@@ -176,7 +188,19 @@ export class RunbookService {
 
     runbook.startDate = date;
     runbook.runbookStatus = upcomingStatus;
-    return await this.runbookRepo.save(runbook);
+    const savedRunbook = await this.runbookRepo.save(runbook);
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.RUNBOOK_SCHEDULED,
+      message: `Runbook "${runbook.runbookName}" was Scheduled to Start on "${date}"`,
+      performedById: userId,
+      metadata: { savedRunbook },
+    });
+
+    return savedRunbook;
   }
 
 
@@ -221,13 +245,31 @@ export class RunbookService {
 
     const draft = await this.runbookStatusRepo.findOneByOrFail({ statusName: RunbookStatusEnum.DRAFT });
     const ready = await this.runbookStatusRepo.findOneByOrFail({ statusName: RunbookStatusEnum.READY });
+    let message: string, action: ActivityAction;
 
-    if (runbook.runbookStatusId === draft.statusId)      { runbook.runbookStatus = ready; }
-    else if (runbook.runbookStatusId === ready.statusId) { runbook.runbookStatus = draft; }
-    else { throw new BadRequestException('Runbook Status != DRAFT / READY'); }
+    if (runbook.runbookStatusId === draft.statusId) {
+      runbook.runbookStatus = ready;
+      action = ActivityAction.RUNBOOK_PUBLISHED;
+      message = `Runbook "${runbook.runbookName}" was Published`;
+    } else if (runbook.runbookStatusId === ready.statusId) {
+      runbook.runbookStatus = draft;
+      action = ActivityAction.RUNBOOK_SENT_TO_DRAFT;
+      message = `Runbook "${runbook.runbookName}" was Sent To Draft`;
+    } else { throw new BadRequestException('Runbook Status != DRAFT / READY'); }
 
     runbook.modifiedById = userId;
-    return this.runbookRepo.save(runbook);
+    const savedRunbook = await this.runbookRepo.save(runbook);
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action, message,
+      performedById: userId,
+      metadata: { savedRunbook },
+    });
+
+    return savedRunbook;
   }
 
 
@@ -247,8 +289,19 @@ export class RunbookService {
     if (runbook.runbookStatus.statusName !== RunbookStatusEnum.COMPLETED) {
       throw new BadRequestException('Only Completed Runbooks can Become Templates');
     }
-    const runbookTemplate = this.runbookTemplatesRepo.create({ runbookId });
-    return await this.runbookTemplatesRepo.save(runbookTemplate);
+    const runbookTemplate = await this.runbookTemplatesRepo.save(this.runbookTemplatesRepo.create({ runbookId }));
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.RUNBOOK_SAVED_AS_TEMPLATE,
+      message: `Runbook "${runbook.runbookName}" was Saved as Template`,
+      performedById: userId,
+      metadata: { runbook },
+    });
+
+    return runbookTemplate;
   }
 
 
@@ -368,8 +421,17 @@ export class RunbookService {
         );
       }
 
-      return await runbookRepo.findOne({
-        where: { runbookId: newRunbookId },
+      this.activityLogService.log({
+        runbookId: newRunbookId,
+        entityId: newRunbookId,
+        entityName: runbook.runbookName,
+        action: ActivityAction.RUNBOOK_CREATED_FROM_TEMPLATE,
+        message: `Runbook "${runbook.runbookName}" was Created From Template`,
+        performedById: userId,
+        metadata: { newRunbook },
+      });
+
+      return await runbookRepo.findOne({ where: { runbookId: newRunbookId },
         relations: { stages: { tasks: true, gates: true } },
         order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' } } }
       });
@@ -397,18 +459,27 @@ export class RunbookService {
       startDate: dto.startDate ?? runbook.startDate,
       modifiedById: userId,
     });
+    const savedRunbook = await this.runbookRepo.save(runbook);
 
-    return await this.runbookRepo.save(runbook);
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.RUNBOOK_UPDATED,
+      message: `Runbook "${runbook.runbookName}" was Updated`,
+      performedById: userId,
+      metadata: { runbook },
+    });
+
+    return savedRunbook;
   }
 
 
 
   async remove(runbookId: number, userId: number) {
     const runbook = await this.findOne(runbookId, userId);
+    const stages = await this.stageRepo.findBy({ runbookId });
 
-    const stages = await this.stageRepo.find({
-      where: { runbookId: runbook.runbookId, isDeleted: false },
-    });
     await Promise.all(stages.map(stage => {
       this.stageService.remove(stage.stageId, userId);
     }));
@@ -416,6 +487,16 @@ export class RunbookService {
     runbook.isDeleted = true;
     runbook.modifiedById = userId;
     await this.runbookRepo.save(runbook);
+
+    this.activityLogService.log({
+      runbookId: runbookId,
+      entityId: runbookId,
+      entityName: runbook.runbookName,
+      action: ActivityAction.RUNBOOK_DELETED,
+      message: `Runbook "${runbook.runbookName}" was Deleted`,
+      performedById: userId,
+      metadata: { runbook },
+    });
 
     await this.runbookTemplatesRepo.delete({ runbookId });
     return await this.runbookRepo.softRemove(runbook);
