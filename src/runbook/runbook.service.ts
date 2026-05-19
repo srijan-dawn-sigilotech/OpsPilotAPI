@@ -385,11 +385,9 @@ export class RunbookService {
         );
       }
 
-      const dependencyRows = allTasks
-        .filter(t => t.dependencyTaskId)
-        .map(t => ({
-          id: taskIdMap.get(t.taskId)!,
-          dependencyTaskId: taskIdMap.get(t.dependencyTaskId!)!,
+      const dependencyRows = allTasks.filter(t => t.dependencyTaskId)
+        .map(t => ({ id: taskIdMap.get(t.taskId)!,
+          dependencyTaskId: taskIdMap.get(t.dependencyTaskId!),
         }));
 
       if (dependencyRows.length) {
@@ -398,12 +396,12 @@ export class RunbookService {
 
         for (const r of dependencyRows) {
           ids.push(r.id);
-          cases += `WHEN **taskId**=${r.id} THEN ${r.dependencyTaskId} `;
+          cases += `WHEN "taskId"=${r.id} THEN ${r.dependencyTaskId} `;
         }
 
         await taskRepo.createQueryBuilder().update(Task)
           .set({ dependencyTaskId: () => `CASE ${cases}END` })
-          .where(`**taskId** = ANY(:ids)`, { ids }).execute();
+          .where(`"taskId" = ANY(:ids)`, { ids }).execute();
       }
 
       const allGates = runbook.stages.flatMap(s => s.gates ?? []);
