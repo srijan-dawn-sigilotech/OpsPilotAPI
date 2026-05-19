@@ -130,7 +130,7 @@ export class TaskService {
       entityId: task.taskId,
       entityName: task.taskName,
       action: ActivityAction.TASK_CREATED,
-      message: `Task "${task.taskName}" was Created`,
+      message: `Task **${task.taskName}** was Created`,
       performedById: userId,
       metadata: { task },
     });
@@ -257,7 +257,7 @@ export class TaskService {
       entityId: task.taskId,
       entityName: task.taskName,
       action: ActivityAction.TASK_ASSIGNED_TO_USER,
-      message: `Task "${task.taskName}" was Assigned to ${assignee.username}`,
+      message: `Task **${task.taskName}** was Assigned to ${assignee.username}`,
       performedById: userId,
       metadata: { savedTask },
     });
@@ -276,29 +276,29 @@ export class TaskService {
     if (!task.assignedToId) {
       throw new BadRequestException('Current task is not assigned');
     }
-
     const assigneeId = task.assignedToId;
-    const tasksToUpdate = await this.taskRepo.findBy({
-        department: task.department,
-        runbookId: task.runbookId,
-        assignedToId: undefined,
-        isDeleted: false,
-    });
+    const assignee = await this.userRepo.findOneBy({ userId: assigneeId });
+
+    const tasksToUpdate = await this.taskRepo.createQueryBuilder('t')
+      .where('t.department = :department', { department: task.department })
+      .andWhere('t.runbookId = :runbookId', { runbookId: task.runbookId })
+      .andWhere('t.assignedToId IS NULL').andWhere('t.isDeleted = false')
+      .andWhere('t.taskId != :taskId', { taskId }).getMany();
 
     const taskNames = tasksToUpdate.map(t => t.taskName);
     const result = await this.taskRepo.createQueryBuilder()
       .update().set({ assignedToId: assigneeId })
       .where('department = :department', { department: task.department })
       .andWhere('runbookId = :runbookId', { runbookId: task.runbookId })
-      .andWhere('assignedToId IS NULL').andWhere('isDeleted = false').execute();
+      .andWhere('assignedToId IS NULL').andWhere('isDeleted = false')
+      .andWhere('taskId != :taskId', { taskId }).execute();
 
-    const assignee = await this.userRepo.findOneBy({ userId: assigneeId });
     await this.activityLogService.log({
       runbookId: task.runbookId,
       entityId: task.taskId,
       entityName: task.taskName,
       action: ActivityAction.TASK_ASSIGNED_TO_USER,
-      message: `Tasks ${taskNames.join(', ')} were Assigned to ${assignee?.username}`,
+      message: `Tasks **${taskNames.join(', ')}** were Assigned to ${assignee?.username}`,
       performedById: userId,
       metadata: { assignedToId: assigneeId,
         affectedTaskIds: tasksToUpdate.map(t => t.taskId),
@@ -472,7 +472,7 @@ export class TaskService {
       entityId: task.taskId,
       entityName: task.taskName,
       action: ActivityAction.TASK_UPDATED,
-      message: `Task "${task.taskName}" was Updated`,
+      message: `Task **${task.taskName}** was Updated`,
       performedById: userId,
       metadata: { task },
     });
@@ -497,7 +497,7 @@ export class TaskService {
       entityId: task.taskId,
       entityName: task.taskName,
       action: ActivityAction.TASK_DELETED,
-      message: `Task "${task.taskName}" was Deleted`,
+      message: `Task **${task.taskName}** was Deleted`,
       performedById: userId,
       metadata: { task },
     });

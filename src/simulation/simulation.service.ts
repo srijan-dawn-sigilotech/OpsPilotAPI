@@ -76,7 +76,7 @@ export class SimulationService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.SIMULATION_STARTED,
-      message: `Runbook "${runbook.runbookName}" has Started Simulation`,
+      message: `Runbook **${runbook.runbookName}** has Started Simulation`,
       performedById: userId,
       metadata: { startSimulation },
     });
@@ -98,7 +98,7 @@ export class SimulationService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.SIMULATION_STOPPED,
-      message: `Runbook "${runbook.runbookName}" has Stopped Simulation`,
+      message: `Runbook **${runbook.runbookName}** has Stopped Simulation`,
       performedById: userId,
       metadata: { stopSimulation },
     });
@@ -211,7 +211,7 @@ export class SimulationService {
       entityId: task.taskId,
       entityName: task.taskName,
       action: ActivityAction.TASK_SIMULATION,
-      message: `Task "${task.taskName}" has been Simulated`,
+      message: `Task **${task.taskName}** has been Simulated`,
       performedById: userId,
       metadata: { simulatedTask },
     });
@@ -314,7 +314,7 @@ export class SimulationService {
       entityId: gate.gateId,
       entityName: gate.gateName,
       action: ActivityAction.GATE_SIMULATION,
-      message: `Gate "${gate.gateName}" has been Simulated`,
+      message: `Gate **${gate.gateName}** has been Simulated`,
       performedById: userId,
       metadata: { simulatedGate },
     });
@@ -336,7 +336,7 @@ export class SimulationService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.SIMULATION_COMPLETED,
-      message: `Runbook "${runbook.runbookName}" has Completed Simulation`,
+      message: `Runbook **${runbook.runbookName}** has Completed Simulation`,
       performedById: runbook.createdById,
       metadata: { runbook },
     });

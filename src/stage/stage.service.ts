@@ -69,7 +69,7 @@ export class StageService {
       entityId: stage.runbookId,
       entityName: stage.stageName,
       action: ActivityAction.STAGE_CREATED,
-      message: `Stage "${stage.stageName}" was Created`,
+      message: `Stage **${stage.stageName}** was Created`,
       performedById: userId,
       metadata: { stage },
     });
@@ -144,7 +144,7 @@ export class StageService {
       entityId: stage.runbookId,
       entityName: stage.stageName,
       action: ActivityAction.STAGE_UPDATED,
-      message: `Stage "${stage.stageName}" was Updated`,
+      message: `Stage **${stage.stageName}** was Updated`,
       performedById: userId,
       metadata: { stage },
     });
@@ -180,7 +180,7 @@ export class StageService {
       entityId: stage.stageId,
       entityName: stage.stageName,
       action: ActivityAction.STAGE_DELETED,
-      message: `Stage "${stage.stageName}" was Deleted`,
+      message: `Stage **${stage.stageName}** was Deleted`,
       performedById: userId,
       metadata: { stage },
     });

@@ -105,7 +105,7 @@ export class ExecutionService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.EXECUTION_STARTED,
-      message: `Runbook "${runbook.runbookName}" has Started Execution`,
+      message: `Runbook **${runbook.runbookName}** has Started Execution`,
       performedById: userId,
       metadata: { startExecution },
     });
@@ -127,7 +127,7 @@ export class ExecutionService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.EXECUTION_STOPPED,
-      message: `Runbook "${runbook.runbookName}" has Stopped Execution`,
+      message: `Runbook **${runbook.runbookName}** has Stopped Execution`,
       performedById: userId,
       metadata: { stopExecution },
     });
@@ -176,7 +176,7 @@ export class ExecutionService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.EXECUTION_PAUSED,
-      message: `Runbook "${runbook.runbookName}" has Paused Execution`,
+      message: `Runbook **${runbook.runbookName}** has Paused Execution`,
       performedById: userId,
       metadata: { pausedExecution },
     });
@@ -301,7 +301,7 @@ export class ExecutionService {
       entityId: task.taskId,
       entityName: task.taskName,
       action: ActivityAction.TASK_STARTED,
-      message: `Task "${task.taskName}" has Started Execution`,
+      message: `Task **${task.taskName}** has Started Execution`,
       performedById: userId,
       metadata: { startTask },
     });
@@ -375,7 +375,7 @@ export class ExecutionService {
       entityId: task.taskId,
       entityName: task.taskName,
       action: ActivityAction.TASK_COMPLETED,
-      message: `Task "${task.taskName}" has Completed Execution`,
+      message: `Task **${task.taskName}** has Completed Execution`,
       performedById: userId,
       metadata: { completedTask },
     });
@@ -480,7 +480,7 @@ export class ExecutionService {
       entityId: gate.gateId,
       entityName: gate.gateName,
       action: ActivityAction.GATE_COMPLETED,
-      message: `Gate "${gate.gateName}" has Completed Execution`,
+      message: `Gate **${gate.gateName}** has Completed Execution`,
       performedById: userId,
       metadata: { completedGate },
     });
@@ -514,7 +514,7 @@ export class ExecutionService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.EXECUTION_COMPLETED,
-      message: `Runbook "${runbook.runbookName}" has Completed Execution`,
+      message: `Runbook **${runbook.runbookName}** has Completed Execution`,
       performedById: runbook.createdById,
       metadata: { runbook },
     });

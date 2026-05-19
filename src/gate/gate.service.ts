@@ -51,7 +51,7 @@ export class GateService {
       entityId: gate.gateId,
       entityName: gate.gateName,
       action: ActivityAction.GATE_CREATED,
-      message: `Gate "${gate.gateName}" was Created`,
+      message: `Gate **${gate.gateName}** was Created`,
       performedById: userId,
       metadata: { gate },
     });
@@ -118,7 +118,7 @@ export class GateService {
       entityId: gate.gateId,
       entityName: gate.gateName,
       action: ActivityAction.GATE_ASSIGNED_TO_USER,
-      message: `Gate "${gate.gateName}" was Assigned to ${assignee.username}`,
+      message: `Gate **${gate.gateName}** was Assigned to ${assignee.username}`,
       performedById: userId,
       metadata: { savedGate },
     });
@@ -170,7 +170,7 @@ export class GateService {
       entityId: gate.gateId,
       entityName: gate.gateName,
       action: ActivityAction.GATE_UPDATED,
-      message: `Gate "${gate.gateName}" was Updated`,
+      message: `Gate **${gate.gateName}** was Updated`,
       performedById: userId,
       metadata: { gate },
     });
@@ -195,7 +195,7 @@ export class GateService {
       entityId: gate.gateId,
       entityName: gate.gateName,
       action: ActivityAction.GATE_DELETED,
-      message: `Gate "${gate.gateName}" was Deleted`,
+      message: `Gate **${gate.gateName}** was Deleted`,
       performedById: userId,
       metadata: { gate },
     });

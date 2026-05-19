@@ -71,7 +71,7 @@ export class RunbookService {
       entityId: runbook.runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.RUNBOOK_CREATED,
-      message: `Runbook "${runbook.runbookName}" was Created`,
+      message: `Runbook **${runbook.runbookName}** was Created`,
       performedById: userId,
       metadata: { runbook },
     });
@@ -195,7 +195,7 @@ export class RunbookService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.RUNBOOK_SCHEDULED,
-      message: `Runbook "${runbook.runbookName}" was Scheduled to Start on "${date}"`,
+      message: `Runbook **${runbook.runbookName}** was Scheduled to Start on **${date}**`,
       performedById: userId,
       metadata: { savedRunbook },
     });
@@ -250,11 +250,11 @@ export class RunbookService {
     if (runbook.runbookStatusId === draft.statusId) {
       runbook.runbookStatus = ready;
       action = ActivityAction.RUNBOOK_PUBLISHED;
-      message = `Runbook "${runbook.runbookName}" was Published`;
+      message = `Runbook **${runbook.runbookName}** was Published`;
     } else if (runbook.runbookStatusId === ready.statusId) {
       runbook.runbookStatus = draft;
       action = ActivityAction.RUNBOOK_SENT_TO_DRAFT;
-      message = `Runbook "${runbook.runbookName}" was Sent To Draft`;
+      message = `Runbook **${runbook.runbookName}** was Sent To Draft`;
     } else { throw new BadRequestException('Runbook Status != DRAFT / READY'); }
 
     runbook.modifiedById = userId;
@@ -296,7 +296,7 @@ export class RunbookService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.RUNBOOK_SAVED_AS_TEMPLATE,
-      message: `Runbook "${runbook.runbookName}" was Saved as Template`,
+      message: `Runbook **${runbook.runbookName}** was Saved as Template`,
       performedById: userId,
       metadata: { runbook },
     });
@@ -398,12 +398,12 @@ export class RunbookService {
 
         for (const r of dependencyRows) {
           ids.push(r.id);
-          cases += `WHEN "taskId"=${r.id} THEN ${r.dependencyTaskId} `;
+          cases += `WHEN **taskId**=${r.id} THEN ${r.dependencyTaskId} `;
         }
 
         await taskRepo.createQueryBuilder().update(Task)
           .set({ dependencyTaskId: () => `CASE ${cases}END` })
-          .where(`"taskId" = ANY(:ids)`, { ids }).execute();
+          .where(`**taskId** = ANY(:ids)`, { ids }).execute();
       }
 
       const allGates = runbook.stages.flatMap(s => s.gates ?? []);
@@ -426,7 +426,7 @@ export class RunbookService {
         entityId: newRunbookId,
         entityName: runbook.runbookName,
         action: ActivityAction.RUNBOOK_CREATED_FROM_TEMPLATE,
-        message: `Runbook "${runbook.runbookName}" was Created From Template`,
+        message: `Runbook **${runbook.runbookName}** was Created From Template`,
         performedById: userId,
         metadata: { newRunbook },
       });
@@ -466,7 +466,7 @@ export class RunbookService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.RUNBOOK_UPDATED,
-      message: `Runbook "${runbook.runbookName}" was Updated`,
+      message: `Runbook **${runbook.runbookName}** was Updated`,
       performedById: userId,
       metadata: { runbook },
     });
@@ -493,7 +493,7 @@ export class RunbookService {
       entityId: runbookId,
       entityName: runbook.runbookName,
       action: ActivityAction.RUNBOOK_DELETED,
-      message: `Runbook "${runbook.runbookName}" was Deleted`,
+      message: `Runbook **${runbook.runbookName}** was Deleted`,
       performedById: userId,
       metadata: { runbook },
     });
