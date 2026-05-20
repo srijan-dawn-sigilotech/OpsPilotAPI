@@ -205,7 +205,7 @@ export class SimulationService {
     task.simFeedback = feedback;
     task.simCompletedAt = new Date();
     const simulatedTask = await this.taskRepo.save(task);
-
+/*
     this.activityLogService.log({
       runbookId: task.runbookId,
       entityId: task.taskId,
@@ -215,7 +215,7 @@ export class SimulationService {
       performedById: userId,
       metadata: { simulatedTask },
     });
-
+*/
     void (async () => {
       await this.unlockDependents(taskId);
       await this.recalculateStage(task.stageId);
@@ -308,7 +308,7 @@ export class SimulationService {
       await this.nextStage(stageId);
       await this.checkSimulationEnd(gate.runbookId);
     })().catch(console.error);
-
+/*
     this.activityLogService.log({
       runbookId: gate.runbookId,
       entityId: gate.gateId,
@@ -318,7 +318,7 @@ export class SimulationService {
       performedById: userId,
       metadata: { simulatedGate },
     });
-
+*/
     return simulatedGate;
   }
 

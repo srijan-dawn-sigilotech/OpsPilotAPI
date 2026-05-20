@@ -29,11 +29,8 @@ async function bootstrap() {
   app.use(bodyParser.urlencoded({ limit: '10mb', extended: true }));
 
   if (SWAGGER_ENVS.includes(configService.get<any>('NODE_ENV'))) {
-    const config = new DocumentBuilder()
-      .setTitle('OpsPilot APIs')
-      .setVersion('1.0')
-      .addBearerAuth()
-      .build();
+    const config = new DocumentBuilder().setTitle('OpsPilot API')
+      .setVersion('').addBearerAuth().build();
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('/docs', app, document, {
       swaggerOptions: {

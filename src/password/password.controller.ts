@@ -1,4 +1,4 @@
-import { Controller, Req, Post, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Req, Post, Query, Body, UseGuards } from '@nestjs/common';
 import { PasswordService } from './password.service';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -8,10 +8,10 @@ import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 export class PasswordController {
   constructor(private readonly passwordService: PasswordService) {}
 
-  @Post('temporary-password/:id')
-  @ApiOperation({ summary: 'Generate a new Temporary Password' })
-  generateTempPassword(@Param('id') id: number) {
-    return this.passwordService.generateTemporaryPassword(id);
+  @Post('temporary-password')
+  @ApiOperation({ summary: 'Generate a new Temporary (Forgot) Password' })
+  generateTempPassword(@Query('email') email: string) {
+    return this.passwordService.generateTemporaryPassword(email);
   }
 
   @ApiBearerAuth()

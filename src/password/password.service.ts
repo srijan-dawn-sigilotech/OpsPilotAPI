@@ -15,9 +15,8 @@ export class PasswordService {
     private mailService: MailService,
   ) {}
 
-  async generateTemporaryPassword(userId: number) {
-    const user = await this.userRepo.findOne({
-      where: { userId }, relations: ['company']});
+  async generateTemporaryPassword(email: string) {
+    const user = await this.userRepo.findOneBy({ email });
     if (!user) {
       throw new NotFoundException('User not found');
     }
@@ -29,7 +28,7 @@ export class PasswordService {
     user.password = hashedPassword;
     user.isTempPass = true;
 
-    await this.userRepo.update(userId, {
+    await this.userRepo.update(user.userId, {
       password: hashedPassword,
       isTempPass: true,
     });
