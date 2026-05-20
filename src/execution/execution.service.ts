@@ -84,6 +84,7 @@ export class ExecutionService {
       throw new BadRequestException('Runbook Status = ACTIVE not found');
     }
 
+    await this.resetExecution(runbookId, userId);
     void (async () => {
       const firstStage = await this.stageRepo.findOne({
         where: { runbookId }, order: { stageId: 'ASC' }
@@ -120,7 +121,21 @@ export class ExecutionService {
     if (!runbook) {
       throw new BadRequestException('Runbook not found');
     }
-    const stopExecution = await this.resetExecution(runbookId, userId);
+
+    const completedStatus = await this.runbookStatusRepo.findOneBy({ statusName: RunbookStatusEnum.COMPLETED });
+    if (!completedStatus) {
+      throw new BadRequestException('Runbook Status = COMPLETED not found');
+    }
+
+    const stageStatus = await this.stageStatusRepo.findOneByOrFail({ statusName: StageStatusEnum.COMPLETED });
+    const blockedStatus = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.BLOCKED });
+
+    await this.stageRepo.update({ runbookId }, { stageStatusId: stageStatus.statusId });
+    await this.taskRepo.update({ runbookId }, { taskStatusId: blockedStatus.statusId });
+    await this.gateRepo.update({ runbookId }, { gateStatus: GateStatus.REJECTED });
+
+    runbook.runbookStatus = completedStatus;
+    const stopExecution = await this.runbookRepo.save(runbook);
 
     this.activityLogService.log({
       runbookId: runbookId,
@@ -143,21 +158,12 @@ export class ExecutionService {
       throw new BadRequestException(`Runbook ${runbookId} not found`);
     }
 
-    const completedStatus = await this.runbookStatusRepo.findOneBy({ statusName: RunbookStatusEnum.COMPLETED });
-    if (!completedStatus) {
-      throw new BadRequestException('Runbook Status = COMPLETED not found');
-    }
+    const draftStatus = await this.stageStatusRepo.findOneByOrFail({ statusName: StageStatusEnum.DRAFT });
+    const notStartedStatus = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.NOT_STARTED });
 
-    void (async () => {
-      await this.stageRepo.update({ runbookId },
-        { stageStatus: { statusName: StageStatusEnum.COMPLETED } });
-      await this.taskRepo.update({ runbookId },
-        { taskStatus: { statusName: TaskStatusEnum.BLOCKED } });
-      await this.gateRepo.update({ runbookId }, { gateStatus: GateStatus.REJECTED });
-    })().catch(console.error);
-
-    runbook.runbookStatus = completedStatus;
-    return await this.runbookRepo.save(runbook);
+    await this.stageRepo.update({ runbookId }, { stageStatusId: draftStatus.statusId });
+    await this.taskRepo.update({ runbookId }, { taskStatusId: notStartedStatus.statusId });
+    await this.gateRepo.update({ runbookId }, { gateStatus: GateStatus.LOCKED });
   }
 
 
@@ -356,6 +362,17 @@ export class ExecutionService {
       completedTask.attachmentOutput = await this.attachmentsService.uploadFiles(files, attachmentsData);
     }
 
+    await this.taskRepo.save(completedTask);
+    this.activityLogService.log({
+      runbookId: task.runbookId,
+      entityId: task.taskId,
+      entityName: task.taskName,
+      action: ActivityAction.TASK_COMPLETED,
+      message: `Task **${task.taskName}** has Completed Execution`,
+      performedById: userId,
+      metadata: { completedTask },
+    });
+
     void (async () => {
       const dependents = await this.taskRepo.find({
         where: { dependencyTaskId: task.taskId,
@@ -368,17 +385,6 @@ export class ExecutionService {
       }
       await this.recalculateStage(task.stageId);
     })().catch(console.error);
-
-    await this.taskRepo.save(task);
-    this.activityLogService.log({
-      runbookId: task.runbookId,
-      entityId: task.taskId,
-      entityName: task.taskName,
-      action: ActivityAction.TASK_COMPLETED,
-      message: `Task **${task.taskName}** has Completed Execution`,
-      performedById: userId,
-      metadata: { completedTask },
-    });
 
     return completedTask;
   }
@@ -449,6 +455,16 @@ export class ExecutionService {
     gate.gateStatus = status as GateStatus;
     const completedGate = await this.gateRepo.save(gate);
 
+    this.activityLogService.log({
+      runbookId: gate.runbookId,
+      entityId: gate.gateId,
+      entityName: gate.gateName,
+      action: ActivityAction.GATE_COMPLETED,
+      message: `Gate **${gate.gateName}** has Completed Execution`,
+      performedById: userId,
+      metadata: { completedGate },
+    });
+
     void (async () => {
       const stageId = gate.stageId;
       const gates = await this.gateRepo.findBy({ stageId });
@@ -474,16 +490,6 @@ export class ExecutionService {
       await this.nextStage(stageId);
       await this.checkExecutionEnd(gate.runbookId);
     })().catch(console.error);
-
-    this.activityLogService.log({
-      runbookId: gate.runbookId,
-      entityId: gate.gateId,
-      entityName: gate.gateName,
-      action: ActivityAction.GATE_COMPLETED,
-      message: `Gate **${gate.gateName}** has Completed Execution`,
-      performedById: userId,
-      metadata: { completedGate },
-    });
 
     return completedGate;
   }
