@@ -1,4 +1,4 @@
-import { Controller, Req, Post, Query, Body, UseGuards } from '@nestjs/common';
+import { Controller, Req, Post, Body, UseGuards } from '@nestjs/common';
 import { PasswordService } from './password.service';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -10,7 +10,7 @@ export class PasswordController {
 
   @Post('temporary-password')
   @ApiOperation({ summary: 'Generate a new Temporary (Forgot) Password' })
-  generateTempPassword(@Query('email') email: string) {
+  generateTempPassword(@Body('email') email: string) {
     return this.passwordService.generateTemporaryPassword(email);
   }
 
