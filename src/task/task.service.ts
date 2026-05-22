@@ -237,7 +237,7 @@ export class TaskService {
 
 
 
-  async assignTask(taskId: number, userId: number, assigneeId: number) {
+  async assignTask(taskId: number, assigneeId: number, userId: number) {
     const task = await this.taskRepo.findOneBy({ taskId, createdById: userId });
     if (!task) {
       throw new NotFoundException('Task not found');
