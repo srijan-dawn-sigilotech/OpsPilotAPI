@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Put, Param, Delete, UseGuards, ParseIntPipe, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Put, Param, Delete, UseGuards, ParseIntPipe, Query, Patch } from '@nestjs/common';
 import { GateService } from './gate.service';
 import { CreateGateDto } from './dto/create-gate.dto';
 import { UpdateGateDto } from './dto/update-gate.dto';
@@ -9,6 +9,7 @@ import { RoleEnum } from '@/enums/role.enum';
 import { Roles } from '@/auth/roles.decorator';
 import { CurrentUser } from '@/auth/current-user.decorator';
 import { FilterGateDto } from './dto/filter-gate.dto';
+import { AssignGateDto } from './dto/assign-gate.dto';
 
 @Controller('gates')
 @ApiBearerAuth()
@@ -27,6 +28,12 @@ export class GateController {
   @ApiOperation({ summary: 'Fetch all Gates Made by the Current User' })
   filter(@Query() filterGateDto: FilterGateDto, @CurrentUser() userId: number) {
     return this.gateService.filter(filterGateDto, userId);
+  }
+
+  @Patch('assign-user')
+  @ApiOperation({ summary: 'Assign User to Task' })
+  assignTask(@Body() assignGateDto: AssignGateDto, @CurrentUser() userId: number) {
+    return this.gateService.assignGate(assignGateDto.gateId, assignGateDto.assigneeId, userId)
   }
 
   @Get(':id')

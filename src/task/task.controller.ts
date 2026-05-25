@@ -15,6 +15,7 @@ import { RoleEnum } from '@/enums/role.enum';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiExtraModels, ApiOperation, getSchemaPath } from '@nestjs/swagger';
 import { CurrentUser } from '@/auth/current-user.decorator';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { AssignTaskDto } from './dto/assign-task.dto';
 
 @Controller('tasks')
 @ApiBearerAuth()
@@ -47,6 +48,12 @@ export class TaskController {
   @ApiOperation({ summary: 'Fetch all Tasks Assigned to Current User (My Tasks Section is Available for all Users)' })
   getAssignedTasks(@Query('runbookId') runbookId: number, @CurrentUser() userId: number) {
     return this.taskService.getAssignedTasks(runbookId, userId);
+  }
+
+  @Patch('assign-user')
+  @ApiOperation({ summary: 'Assign User to Task' })
+  assignTask(@Body() assignTaskDto: AssignTaskDto, @CurrentUser() userId: number) {
+    return this.taskService.assignTask(assignTaskDto.taskId, assignTaskDto.assigneeId, userId)
   }
 
   @Get(':id/dependency-options')

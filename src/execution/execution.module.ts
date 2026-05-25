@@ -12,9 +12,10 @@ import { StageStatus } from '@/stage/entities/stage-status.entity';
 import { TaskStatus } from '@/task/entities/task-status.entity';
 import { User } from '@/users/entities/user.entity';
 import { AttachmentsModule } from '@/attachments/attachments.module';
+import { ActivityLogModule } from '@/activity-log/activity-log.module';
 
 @Module({
-  imports: [ MailModule, AttachmentsModule,
+  imports: [ MailModule, AttachmentsModule, ActivityLogModule,
     TypeOrmModule.forFeature([Runbook, Stage, Task, Gate, User,
       RunbookStatus, StageStatus, TaskStatus ])],
   controllers: [ExecutionController],

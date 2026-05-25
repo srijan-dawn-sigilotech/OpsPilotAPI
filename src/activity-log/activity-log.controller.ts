@@ -1,12 +1,16 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
 import { ActivityLogService } from './activity-log.service';
-import { ActivityLog } from './entities/activity-log.entity';
+import { ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 
-@Controller('activity-log')
+@Controller('activity-logs')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 export class ActivityLogController {
   constructor(private readonly activityLogService: ActivityLogService) {}
 
-  @Get()
-  findAll() {
-    return this.activityLogService.findAll();
-  }}
+  @Get('runbook/:runbookId')
+  showActivityLog(@Param('runbookId', ParseIntPipe) runbookId: number) {
+    return this.activityLogService.showActivityLog(runbookId);
+  }
+}

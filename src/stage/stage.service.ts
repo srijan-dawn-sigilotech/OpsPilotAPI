@@ -11,6 +11,10 @@ import { Task } from '@/task/entities/task.entity';
 import { TaskService } from '@/task/task.service';
 import { Gate } from '@/gate/entities/gate.entity';
 import { GateService } from '@/gate/gate.service';
+import { ActivityLogService } from '@/activity-log/activity-log.service';
+import { ActivityAction } from '@/enums/activity-action.enum';
+
+
 
 @Injectable()
 export class StageService {
@@ -31,7 +35,10 @@ export class StageService {
     @InjectRepository(Gate)
     private readonly gateRepo: Repository<Gate>,
     private readonly gateService: GateService,
+    private readonly activityLogService: ActivityLogService,
   ) {}
+
+
 
   async create(dto: CreateStageDto, userId: number) {
     const runbook = await this.runbookRepo.findOne({
@@ -48,15 +55,29 @@ export class StageService {
       throw new NotFoundException('Stage status not found');
     }
 
-    const stage = this.stageRepo.create({
-      stageName: dto.stageName,
-      stageDescription: dto.description,
-      runbookId: dto.runbookId,
-      stageStatusId: status.statusId,
-      createdById: userId,
+    const stage = await this.stageRepo.save(
+      this.stageRepo.create({
+        stageName: dto.stageName,
+        stageDescription: dto.description,
+        runbookId: dto.runbookId,
+        stageStatusId: status.statusId,
+        createdById: userId,
+    }));
+
+    this.activityLogService.log({
+      runbookId: stage.runbookId,
+      entityId: stage.runbookId,
+      entityName: stage.stageName,
+      action: ActivityAction.STAGE_CREATED,
+      message: `Stage **${stage.stageName}** was Created`,
+      performedById: userId,
+      metadata: { stage },
     });
-    return this.stageRepo.save(stage);
+
+    return stage;
   }
+
+
 
   async filter(userId: number, runbookId: number, stageStatus?: string) {
     const qb = this.stageRepo.createQueryBuilder('stage')
@@ -72,6 +93,8 @@ export class StageService {
     return qb.orderBy('stage.stageId', 'ASC').getMany();
   }
 
+
+
   async findOne(stageId: number, userId: number) {
     const stage = await this.stageRepo.findOne({
       where: { stageId, createdById: userId, isDeleted: false }
@@ -82,6 +105,8 @@ export class StageService {
     }
     return stage;
   }
+
+
 
   async update(stageId: number, dto: UpdateStageDto, userId: number) {
     const stage = await this.findOne(stageId, userId);
@@ -112,8 +137,22 @@ export class StageService {
       modifiedById: userId,
     });
 
-    return this.stageRepo.save(stage);
+    const savedStage = await this.stageRepo.save(stage);
+
+    this.activityLogService.log({
+      runbookId: stage.runbookId,
+      entityId: stage.runbookId,
+      entityName: stage.stageName,
+      action: ActivityAction.STAGE_UPDATED,
+      message: `Stage **${stage.stageName}** was Updated`,
+      performedById: userId,
+      metadata: { stage },
+    });
+
+    return savedStage;
   }
+
+
 
   async remove(stageId: number, userId: number) {
     const stage = await this.findOne(stageId, userId);
@@ -135,8 +174,21 @@ export class StageService {
     stage.modifiedById = userId;
     stage.isDeleted = true;
     await this.stageRepo.save(stage);
-    return this.stageRepo.softRemove(stage);
+
+    this.activityLogService.log({
+      runbookId: stage.runbookId,
+      entityId: stage.stageId,
+      entityName: stage.stageName,
+      action: ActivityAction.STAGE_DELETED,
+      message: `Stage **${stage.stageName}** was Deleted`,
+      performedById: userId,
+      metadata: { stage },
+    });
+
+    return await this.stageRepo.softRemove(stage);
   }
+
+
 
   async restore(stageId: number) {
     await this.stageRepo.restore(stageId);

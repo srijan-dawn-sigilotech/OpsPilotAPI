@@ -60,7 +60,7 @@ export class ExecutionController {
   @Post(':id/stop')
   @ApiOperation({ summary: 'Send Runbook Id as Path Params to Stop Runbook Execution' })
   stop(@Param('id', ParseIntPipe) runbookId: number, @CurrentUser() userId: number) {
-    return this.executionService.resetExecution(runbookId, userId);
+    return this.executionService.stopExecution(runbookId, userId);
   }
 
   @Post(':id/pause')

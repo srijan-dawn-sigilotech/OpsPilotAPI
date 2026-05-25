@@ -90,24 +90,17 @@ export class AuthService {
   }
 
   async register(registerDto: RegisterDto, companyId: number) {
-    const existing = await this.userRepo.findOne({
-      where: { email: registerDto.email },
-    });
-
+    const existing = await this.userRepo.findOneBy({ email: registerDto.email });
     if (existing) {
       throw new ConflictException('Email Already Exists');
     }
 
-    const role = await this.roleRepo.findOne({
-      where: { roleName: registerDto.role },
-    });
-
+    const role = await this.roleRepo.findOneBy({ roleName: registerDto.role });
     if (!role) {
       throw new UnauthorizedException('Invalid role');
     }
 
     const company = await this.companyRepo.findOneBy({ companyId })
-
     if (!company) {
       throw new NotFoundException(`Company with ID ${companyId} not found`);
     }
@@ -121,7 +114,7 @@ export class AuthService {
     });
 
     await this.userRepo.save(user);
-    await this.passwordService.generateTemporaryPassword(user.userId);
+    await this.passwordService.generateTemporaryPassword(user.email);
 
     return {
       message: 'User Registered Successfully',

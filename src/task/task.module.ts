@@ -9,11 +9,12 @@ import { Stage } from '@/stage/entities/stage.entity';
 import { User } from '@/users/entities/user.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { AttachmentsModule } from '@/attachments/attachments.module';
+import { ActivityLogModule } from '@/activity-log/activity-log.module';
 
 @Module({
   imports: [TypeOrmModule.forFeature([
     User, Runbook, Stage, Task, TaskStatus, Dependency
-  ]), AttachmentsModule],
+  ]), AttachmentsModule, ActivityLogModule ],
   controllers: [TaskController],
   providers: [TaskService],
   exports: [TaskService],

@@ -25,6 +25,7 @@
     "migration:create": "npm run typeorm migration:create ./src/migrations/new",
     "typeorm:local": "ts-node ./node_modules/typeorm/cli",
     "migration:run:local": "npm run typeorm:local migration:run -- -d ./src/ormconfig.ts",
+    "migration:revert:local": "npm run typeorm:local migration:revert -- -d ./src/ormconfig.ts",
     "migration:generate:local": "npm run typeorm:local migration:generate ./src/migrations/new -- -p -d ./src/ormconfig.ts",
     "migration:create:local": "npm run typeorm:local migration:create ./src/migrations/new"
   },
