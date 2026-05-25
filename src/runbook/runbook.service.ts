@@ -277,31 +277,45 @@ export class RunbookService {
   async getTemplates(userId: number) {
     return await this.runbookRepo.createQueryBuilder('r')
     .innerJoin('runbook_templates', 't', 't.runbookId = r.runbookId')
-    .where('r.createdById = :userId', { userId })
-    .andWhere('r.isDeleted = false').getMany();
+    .where('r.createdById = :userId', { userId }).andWhere('r.runbookStatusId = 5')
+    .andWhere('r.isDeleted = false').orderBy('r.runbookId', 'ASC').getMany();
   }
 
   async createTemplate(runbookId: number, userId: number) {
-    const runbook = await this.runbookRepo.findOneBy({ runbookId, createdById: userId, isDeleted: false });
+    const runbook = await this.runbookRepo.findOneBy({
+      runbookId, createdById: userId, isDeleted: false, runbookStatusId: 5
+    });
     if (!runbook) {
-      throw new NotFoundException('Runbook Not Found');
-    }
-    if (runbook.runbookStatus.statusName !== RunbookStatusEnum.COMPLETED) {
       throw new BadRequestException('Only Completed Runbooks can Become Templates');
     }
-    const runbookTemplate = await this.runbookTemplatesRepo.save(this.runbookTemplatesRepo.create({ runbookId }));
+    let message: string;
+    const existingTemplate = await this.runbookTemplatesRepo.existsBy({ runbookId });
 
-    this.activityLogService.log({
-      runbookId: runbookId,
-      entityId: runbookId,
-      entityName: runbook.runbookName,
-      action: ActivityAction.RUNBOOK_SAVED_AS_TEMPLATE,
-      message: `Runbook **${runbook.runbookName}** was Saved as Template`,
-      performedById: userId,
-      metadata: { runbook },
-    });
+    if (existingTemplate) {
+      await this.runbookTemplatesRepo.delete({ runbookId });
+      message = `Runbook **${runbook.runbookName}** was Deleted from Template`;
+      this.activityLogService.log({
+        runbookId, message,
+        entityId: runbookId,
+        entityName: runbook.runbookName,
+        action: ActivityAction.RUNBOOK_DELETED_FROM_TEMPLATE,
+        performedById: userId,
+        metadata: { runbook },
+      });
 
-    return runbookTemplate;
+    } else {
+      await this.runbookTemplatesRepo.insert({ runbookId });
+      message = `Runbook **${runbook.runbookName}** was Saved as Template`;
+      this.activityLogService.log({
+        runbookId, message,
+        entityId: runbookId,
+        entityName: runbook.runbookName,
+        action: ActivityAction.RUNBOOK_SAVED_AS_TEMPLATE,
+        performedById: userId,
+        metadata: { runbook },
+      });
+    }
+    return message;
   }
 
 
