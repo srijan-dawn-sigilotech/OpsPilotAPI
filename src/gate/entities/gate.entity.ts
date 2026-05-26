@@ -1,10 +1,11 @@
 import { Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, 
-  ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+  ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { User } from '@/users/entities/user.entity';
 import { GateSimStatus } from '@/enums/simulation-status.enum';
 import { GateStatus } from '@/enums/gate-status.enum';
+import { Notifications } from '@/notifications/entities/notifications.entity';
 
 @Entity('gates')
 export class Gate {
@@ -74,4 +75,7 @@ export class Gate {
 
   @DeleteDateColumn()
   deletedAt: Date;
+
+  @OneToMany(() => Notifications, (notification) => notification.gate)
+  notifications: Notifications[];
 }

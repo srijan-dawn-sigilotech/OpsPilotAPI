@@ -1,5 +1,5 @@
-import { Entity, Index, Column, JoinColumn, OneToMany, ManyToOne,
-  PrimaryGeneratedColumn, CreateDateColumn } from 'typeorm';
+import { Entity, Index, Column, JoinColumn, OneToMany, ManyToOne, 
+  PrimaryGeneratedColumn, CreateDateColumn, DeleteDateColumn } from 'typeorm';
 import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity';
@@ -7,6 +7,7 @@ import { Stage } from '@/stage/entities/stage.entity';
 import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
 import { Attachments } from '@/attachments/entities/attachments.entity';
+import { NotificationRecipients } from '@/notifications/entities/notification-recipients.entity';
 
 @Entity('users')
 export class User {
@@ -31,6 +32,12 @@ export class User {
 
   @CreateDateColumn()
   createdAt: Date;
+
+  @Column({ default: false })
+  isDeleted: boolean;
+
+  @DeleteDateColumn()
+  deletedAt: Date;
 
   @ManyToOne(() => Company, (company) => company.users, { eager: true })
   @JoinColumn({ name: 'companyId' })
@@ -57,4 +64,10 @@ export class User {
 
   @OneToMany(() => Attachments, (attachments) => attachments.uploadedBy)
   filesUploaded: Attachments[];
+
+  @OneToMany(() => NotificationRecipients, (recipient) => recipient.user)
+  recipients: NotificationRecipients[];
+
+  @Column({ default: 0 })
+  unreadNotificationCount: number;
 }

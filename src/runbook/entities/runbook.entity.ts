@@ -5,6 +5,7 @@ import { RunbookStatus } from './runbook-status.entity';
 import { Stage } from '@/stage/entities/stage.entity';
 import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
+import { Notifications } from '@/notifications/entities/notifications.entity';
 
 @Entity('runbooks')
 export class Runbook {
@@ -73,4 +74,7 @@ export class Runbook {
 
   @OneToMany(() => Gate, (gate) => gate.runbook, { cascade: ['soft-remove'] })
   gates: Gate[];
+
+  @OneToMany(() => Notifications, (notification) => notification.runbook)
+  notifications: Notifications[];
 }

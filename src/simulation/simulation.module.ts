@@ -8,11 +8,11 @@ import { Stage } from '@/stage/entities/stage.entity';
 import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
 import { ActivityLogModule } from '@/activity-log/activity-log.module';
+import { NotificationsModule } from '@/notifications/notifications.module';
 
 @Module({
-  imports: [ MailModule, ActivityLogModule,
-    TypeOrmModule.forFeature([Runbook, Stage, Task, Gate])
-  ],
+  imports: [ MailModule, ActivityLogModule, NotificationsModule,
+    TypeOrmModule.forFeature([Runbook, Stage, Task, Gate])],
   controllers: [SimulationController],
   providers: [SimulationService],
 })
