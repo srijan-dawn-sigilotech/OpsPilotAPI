@@ -9,6 +9,8 @@ import { Stage } from '@/stage/entities/stage.entity';
 import { Task } from '@/task/entities/task.entity';
 import { ActivityLogService } from '@/activity-log/activity-log.service';
 import { ActivityAction } from '@/enums/activity-action.enum';
+import { NotificationsService } from '@/notifications/notifications.service';
+import { NotificationCategories } from '@/enums/notification-categories.enum';
 
 
 
@@ -28,6 +30,7 @@ export class SimulationService {
     private readonly gateRepo: Repository<Gate>,
 
     private readonly mailService: MailService,
+    private readonly notificationsService: NotificationsService,
     private readonly activityLogService: ActivityLogService,
   ) {}
 
@@ -70,6 +73,13 @@ export class SimulationService {
 
     runbook.isSimulating = true;
     const startSimulation = await this.runbookRepo.save(runbook);
+
+    this.notificationsService.createNotification({
+      category: NotificationCategories.SIMULATION_STARTED,
+      runbookId: runbookId,
+      title: `Simulation Started: ${runbook.runbookName}`,
+      message: `Simulation for Runbook **${runbook.runbookName}** has been Started by ${runbook.createdBy?.username}.`,
+    });
 
     this.activityLogService.log({
       runbookId: runbookId,
@@ -164,6 +174,14 @@ export class SimulationService {
     if (!task.assignedTo) {
       throw new BadRequestException(`no user is assigned to ${task.taskId} - ${task.taskName}`);
     }
+
+    this.notificationsService.createNotification({
+      category: NotificationCategories.TASK_SIMULATION,
+      runbookId: task.runbookId,
+      taskId: task.taskId,
+      title: `Task Simulation Activated: ${task.taskName}`,
+      message: `Task **${task.taskName}** has been Activated for Simulation. Please provide your feedback once you complete the task simulation.`,
+    });
 
     this.mailService.sendTaskActivatedMail({
       taskName: task.taskName,
@@ -268,6 +286,14 @@ export class SimulationService {
         gate.simStatus = GateSimStatus.ACTIVE;
         await this.gateRepo.save(gate);
 
+        this.notificationsService.createNotification({
+          category: NotificationCategories.GATE_SIMULATION,
+          runbookId: gate.runbookId,
+          gateId: gate.gateId,
+          title: `Gate Simulation Activated: ${gate.gateName}`,
+          message: `Decision gate **${gate.gateName}** has been Activated for Simulation.`,
+        });
+
         if (gate.assignedTo?.email) {
           this.mailService.sendTaskActivatedMail({
             operatorName: gate.assignedTo.username,
@@ -330,6 +356,13 @@ export class SimulationService {
     if (!allDone) return;
     await this.runbookRepo.update(runbookId, { isSimulating: false });
     const runbook = await this.runbookRepo.findOneByOrFail({ runbookId });
+
+    this.notificationsService.createNotification({
+      category: NotificationCategories.SIMULATION_COMPLETED,
+      runbookId: runbookId,
+      title: `Simulation Completed: ${runbook.runbookName}`,
+      message: `Simulation for Runbook **${runbook.runbookName}** has been Completed.`,
+    });
 
     this.activityLogService.log({
       runbookId: runbookId,

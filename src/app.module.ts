@@ -17,6 +17,7 @@ import { GateModule } from './gate/gate.module';
 import { SimulationModule } from './simulation/simulation.module';
 import { ExecutionModule } from './execution/execution.module';
 import { AttachmentsModule } from './attachments/attachments.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 
 @Module({
@@ -55,6 +56,7 @@ import { AttachmentsModule } from './attachments/attachments.module';
     SimulationModule,
     ExecutionModule,
     AttachmentsModule,
+    NotificationsModule,
   ],
 
   controllers: [AppController],

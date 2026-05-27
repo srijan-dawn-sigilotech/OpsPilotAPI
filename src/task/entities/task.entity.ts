@@ -6,6 +6,7 @@ import { TaskStatus } from './task-status.entity';
 import { Dependency } from './dependency.entity';
 import { User } from '../../users/entities/user.entity';
 import { SimStatus } from '@/enums/simulation-status.enum';
+import { Notifications } from '@/notifications/entities/notifications.entity';
 
 @Entity('tasks')
 export class Task {
@@ -133,4 +134,7 @@ export class Task {
 
   @DeleteDateColumn()
   deletedAt: Date;
+
+  @OneToMany(() => Notifications, (notification) => notification.task)
+  notifications: Notifications[];
 }

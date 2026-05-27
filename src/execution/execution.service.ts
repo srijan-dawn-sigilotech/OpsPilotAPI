@@ -21,6 +21,8 @@ import { AttachmentsService } from '@/attachments/attachments.service';
 import { User } from '@/users/entities/user.entity';
 import { ActivityLogService } from '@/activity-log/activity-log.service';
 import { ActivityAction } from '@/enums/activity-action.enum';
+import { NotificationsService } from '@/notifications/notifications.service';
+import { NotificationCategories } from '@/enums/notification-categories.enum';
 
 
 
@@ -53,6 +55,7 @@ export class ExecutionService {
 
     private readonly mailService: MailService,
     private readonly attachmentsService: AttachmentsService,
+    private readonly notificationsService: NotificationsService,
     private readonly activityLogService: ActivityLogService,
   ) {}
 
@@ -100,6 +103,13 @@ export class ExecutionService {
     runbook.startDate = new Date();
     runbook.runbookStatus = activeStatus;
     const startExecution = await this.runbookRepo.save(runbook);
+
+    this.notificationsService.createNotification({
+      category: NotificationCategories.EXECUTION_STARTED,
+      runbookId: runbookId,
+      title: `Execution Started: ${runbook.runbookName}`,
+      message: `Execution for Runbook **${runbook.runbookName}** has been Started by ${runbook.createdBy?.username}.`,
+    });
 
     this.activityLogService.log({
       runbookId: runbookId,
@@ -237,6 +247,14 @@ export class ExecutionService {
 
     task.taskStatus = readyStatus;
     await this.taskRepo.save(task);
+
+    this.notificationsService.createNotification({
+      category: NotificationCategories.TASK_EXECUTION,
+      runbookId: task.runbookId,
+      taskId: task.taskId,
+      title: `Task Execution Activated: ${task.taskName}`,
+      message: `Task **${task.taskName}** has been Activated for Execution. You may start your task.`,
+    });
 
     this.mailService.sendTaskActivatedMail({
       taskName: task.taskName,
@@ -427,6 +445,14 @@ export class ExecutionService {
         gate.gateStatus = GateStatus.ACTIVE;
         await this.gateRepo.save(gate);
 
+        this.notificationsService.createNotification({
+          category: NotificationCategories.GATE_EXECUTION,
+          runbookId: gate.runbookId,
+          gateId: gate.gateId,
+          title: `Gate Execution Activated: ${gate.gateName}`,
+          message: `Decision gate **${gate.gateName}** has been Activated for Execution.`,
+        });
+
         if (gate.assignedTo?.email) {
           this.mailService.sendTaskActivatedMail({
             operatorName: gate.assignedTo.username,
@@ -514,6 +540,13 @@ export class ExecutionService {
     runbook.endDate = new Date();
     runbook.runbookStatus = completedStatus;
     await this.runbookRepo.save(runbook);
+
+    this.notificationsService.createNotification({
+      category: NotificationCategories.EXECUTION_COMPLETED,
+      runbookId: runbookId,
+      title: `Execution Completed: ${runbook.runbookName}`,
+      message: `Execution for Runbook **${runbook.runbookName}** has been Completed.`,
+    });
 
     this.activityLogService.log({
       runbookId: runbookId,
