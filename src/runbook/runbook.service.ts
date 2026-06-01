@@ -332,9 +332,10 @@ export class RunbookService {
         throw new NotFoundException('Runbook not Found as Template');
       }
 
-      const runbook = await runbookRepo.findOne({
-        where: { runbookId },
-        relations: { stages: { tasks: true, gates: true } },
+      const runbook = await runbookRepo.findOne({ where: { runbookId },
+        relations: { stages: { tasks: true, gates: true }},
+        order: { stages: { stageId: 'ASC', 
+          tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' }}},
       });
 
       if (!runbook) {
@@ -354,6 +355,7 @@ export class RunbookService {
       });
 
       const newRunbookId = newRunbook.identifiers[0].runbookId;
+      runbook.stages.sort((a, b) => a.stageId - b.stageId);
       const stageInsert = await stageRepo.insert(
         runbook.stages.map(s => ({
           stageName: s.stageName,

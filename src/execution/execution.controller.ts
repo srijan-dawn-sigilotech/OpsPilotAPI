@@ -9,6 +9,9 @@ import { RolesGuard } from '@/auth/roles.guard';
 import { Roles } from '@/auth/roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { BlockTaskDto } from './dto/block-task.dto';
+
+
 
 @Controller('execution')
 @ApiBearerAuth()
@@ -24,12 +27,27 @@ export class ExecutionController {
     return this.executionService.getOperatorExecution(userId);
   }
 
+  @Post('/activate-task/:id')
+  @ApiOperation({ summary: 'Activate a Particular Task by taskId' })
+  activateTask(@Param('id') taskId: number, @CurrentUser() userId: number) {
+    return this.executionService.activateTask(taskId, userId);
+  }
+
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
   @Post('/start-task/:id')
   @ApiOperation({ summary: 'Operator will Enter taskId to Start their task' })
   startTask(@Param('id') taskId: number, @CurrentUser() userId: number) {
     return this.executionService.startTask(taskId, userId);
   }
+
+  @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
+  @Post('/block-task')
+  @ApiOperation({ summary: 'Operator will Enter taskId + Feedback to Block their task' })
+  blockTask(@Body() blockTaskDto: BlockTaskDto, @CurrentUser() userId: number) {
+    return this.executionService.blockTask(blockTaskDto.taskId, blockTaskDto.feedback, userId);
+  }
+
+
 
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)
   @Post('/complete-task')
@@ -44,6 +62,8 @@ export class ExecutionController {
     @Body() completeTaskDto: CompleteTaskDto, @CurrentUser() userId: number) {
     return this.executionService.completeTask(files, completeTaskDto, userId);
   }
+
+
 
   @Post('/complete-gate')
   @ApiOperation({ summary: 'Commander will Enter gateId + Approve / Reject to store their Decision' })
