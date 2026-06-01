@@ -365,6 +365,7 @@ export class ExecutionService {
       category: NotificationCategories.TASK_BLOCKED,
       runbookId: task.runbookId,
       taskId: task.taskId,
+      recipientIds: [task.createdById],
       title: `Task Execution Blocked: ${task.taskName}`,
       message: `Task **${task.taskName}** has been Blocked during Execution. Please review and take appropriate action.`,
     });
