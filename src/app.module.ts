@@ -18,6 +18,7 @@ import { SimulationModule } from './simulation/simulation.module';
 import { ExecutionModule } from './execution/execution.module';
 import { AttachmentsModule } from './attachments/attachments.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { AiModule } from './ai/ai.module';
 
 
 @Module({
@@ -57,6 +58,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     ExecutionModule,
     AttachmentsModule,
     NotificationsModule,
+    AiModule,
   ],
 
   controllers: [AppController],
