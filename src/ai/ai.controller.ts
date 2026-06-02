@@ -29,10 +29,9 @@ export class AiController {
     private readonly aiService: AiService,
   ) {}
 
-  @Post('runbook/generate')
+  @Post('chat')
   @ApiOperation({
-    summary:
-      'Generate a professional runbook draft using AI',
+    summary: 'AI Copilot for OpsPilot - Generate & Review Runbooks, Optimize Tasks, and More...',
   })
   @ApiBody({
     schema: {
@@ -44,42 +43,28 @@ export class AiController {
           example:
             'Create a production deployment runbook for a NestJS application running on Kubernetes',
         },
-      },
-    },
-  })
-  generateRunbook(
-    @Body('prompt')
-    prompt: string,
-  ) {
-    return this.aiService.generateRunbook(
-      prompt,
-    );
-  }
-
-  @Post('runbook/review')
-  @ApiOperation({
-    summary:
-      'Review an existing runbook and provide improvement suggestions',
-  })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['runbookId'],
-      properties: {
         runbookId: {
           type: 'number',
           example: 123,
+          nullable: true,
         },
       },
     },
   })
-  reviewRunbook(
+  chat(
+    @CurrentUser()
+    userId: number,
+
+    @Body('prompt')
+    prompt: string,
+
     @Body('runbookId')
-    runbookId: number,
-    @CurrentUser() userId: number
+    runbookId?: number,
   ) {
-    return this.aiService.reviewRunbook(
-      runbookId, userId
+    return this.aiService.chat(
+      userId,
+      prompt,
+      runbookId,
     );
   }
 }
