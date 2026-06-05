@@ -26,7 +26,7 @@ export class NotificationsService {
 
 
   async createNotification(dto: CreateNotificationDto) {
-    let recipientIds: number[] = [];
+    let recipientIds: number[] = dto.recipientIds ?? [];
 
     if (dto.taskId) {
       const row = await this.dataSource

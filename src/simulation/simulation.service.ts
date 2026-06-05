@@ -11,6 +11,7 @@ import { ActivityLogService } from '@/activity-log/activity-log.service';
 import { ActivityAction } from '@/enums/activity-action.enum';
 import { NotificationsService } from '@/notifications/notifications.service';
 import { NotificationCategories } from '@/enums/notification-categories.enum';
+import { User } from '@/users/entities/user.entity';
 
 
 
@@ -28,6 +29,9 @@ export class SimulationService {
 
     @InjectRepository(Gate)
     private readonly gateRepo: Repository<Gate>,
+
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
 
     private readonly mailService: MailService,
     private readonly notificationsService: NotificationsService,
@@ -73,12 +77,13 @@ export class SimulationService {
 
     runbook.isSimulating = true;
     const startSimulation = await this.runbookRepo.save(runbook);
+    const user = await this.userRepo.findOneBy({ userId });
 
     this.notificationsService.createNotification({
       category: NotificationCategories.SIMULATION_STARTED,
       runbookId: runbookId,
       title: `Simulation Started: ${runbook.runbookName}`,
-      message: `Simulation for Runbook **${runbook.runbookName}** has been Started by ${runbook.createdBy?.username}.`,
+      message: `Simulation for Runbook **${runbook.runbookName}** has been Started by **${user?.username}**.`,
     });
 
     this.activityLogService.log({
@@ -180,7 +185,7 @@ export class SimulationService {
       runbookId: task.runbookId,
       taskId: task.taskId,
       title: `Task Simulation Activated: ${task.taskName}`,
-      message: `Task **${task.taskName}** has been Activated for Simulation. Please provide your feedback once you complete the task simulation.`,
+      message: `Task **${task.taskName}** has been Activated for Simulation. Please provide your feedback.`,
     });
 
     this.mailService.sendTaskActivatedMail({

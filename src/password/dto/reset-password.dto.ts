@@ -1,15 +1,12 @@
-import { IsNotEmpty, MinLength } from 'class-validator';
+import { IsNotEmpty } from 'class-validator';
 
 export class ResetPasswordDto {
+    @IsNotEmpty()
+    oldPassword: string;
 
-  @IsNotEmpty()
-  oldPassword: string;
+    @IsNotEmpty()
+    newPassword: string;
 
-  @IsNotEmpty()
-  @MinLength(6)
-  newPassword: string;
-
-  @IsNotEmpty()
-  retypePassword: string;
-
+    @IsNotEmpty()
+    retypePassword: string;
 }
