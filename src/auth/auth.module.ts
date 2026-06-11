@@ -14,10 +14,10 @@ import { PasswordModule } from '@/password/password.module';
 @Module({
   imports: [ MailModule, PasswordModule,
     TypeOrmModule.forFeature([User, Role, Company]),
-    JwtModule.registerAsync({
-      inject: [ConfigService],
+    JwtModule.registerAsync({ inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get('JWT_SECRET')
+        secret: configService.getOrThrow('JWT_SECRET'),
+        signOptions: { expiresIn: configService.getOrThrow('JWT_EXPIRES_IN') },
       }),
     }),
   ],
