@@ -19,6 +19,7 @@ import { ExecutionModule } from './execution/execution.module';
 import { AttachmentsModule } from './attachments/attachments.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AiModule } from './ai/ai.module';
+import { MessagesModule } from './messages/messages.module';
 
 
 @Module({
@@ -59,6 +60,7 @@ import { AiModule } from './ai/ai.module';
     AttachmentsModule,
     NotificationsModule,
     AiModule,
+    MessagesModule,
   ],
 
   controllers: [AppController],
