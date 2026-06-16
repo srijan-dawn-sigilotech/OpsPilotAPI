@@ -102,6 +102,7 @@ export class AuthService {
     const user = this.userRepo.create({
       email: registerDto.email,
       username: registerDto.username,
+      phoneNumber: registerDto?.phoneNumber,
       role: role,
       company: company,
     });
@@ -115,6 +116,7 @@ export class AuthService {
         userId: user.userId,
         email: user.email,
         username: user.username,
+        phoneNumber: user.phoneNumber,
         role: user.role.roleName,
         companyId: user.company.companyId,
       },

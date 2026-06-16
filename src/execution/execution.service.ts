@@ -23,6 +23,7 @@ import { ActivityLogService } from '@/activity-log/activity-log.service';
 import { ActivityAction } from '@/enums/activity-action.enum';
 import { NotificationsService } from '@/notifications/notifications.service';
 import { NotificationCategories } from '@/enums/notification-categories.enum';
+import { MessagesService } from '@/messages/messages.service';
 
 
 
@@ -54,6 +55,7 @@ export class ExecutionService {
     private readonly userRepo: Repository<User>,
 
     private readonly mailService: MailService,
+    private readonly messagesService: MessagesService,
     private readonly attachmentsService: AttachmentsService,
     private readonly notificationsService: NotificationsService,
     private readonly activityLogService: ActivityLogService,
@@ -267,6 +269,16 @@ export class ExecutionService {
       runbookName: task.runbook?.runbookName,
       stageName: task.stage?.stageName,
     });
+
+    if (task.assignedTo?.phoneNumber) {
+      this.messagesService.sendTaskActivatedSms({
+        operatorName: task.assignedTo?.username,
+        taskName: task.taskName,
+        runbookName: task.runbook?.runbookName,
+        stageName: task.stage?.stageName,
+        phoneNumber: task.assignedTo?.phoneNumber,
+      });
+    }
   }
 
 
@@ -499,6 +511,16 @@ export class ExecutionService {
             runbookName: gate.runbook?.runbookName,
             stageName: gate.stage?.stageName,
             taskName: gate.gateName,
+          });
+        }
+
+        if (gate.assignedTo?.phoneNumber) {
+          this.messagesService.sendTaskActivatedSms({
+            operatorName: gate.assignedTo?.username,
+            taskName: gate.gateName,
+            runbookName: gate.runbook?.runbookName,
+            stageName: gate.stage?.stageName,
+            phoneNumber: gate.assignedTo?.phoneNumber,
           });
         }
       }

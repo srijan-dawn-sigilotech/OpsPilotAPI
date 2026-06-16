@@ -10,9 +10,10 @@ import { Gate } from '@/gate/entities/gate.entity';
 import { ActivityLogModule } from '@/activity-log/activity-log.module';
 import { NotificationsModule } from '@/notifications/notifications.module';
 import { User } from '@/users/entities/user.entity';
+import { MessagesModule } from '@/messages/messages.module';
 
 @Module({
-  imports: [ MailModule, ActivityLogModule, NotificationsModule,
+  imports: [ MailModule, MessagesModule, ActivityLogModule, NotificationsModule,
     TypeOrmModule.forFeature([Runbook, Stage, Task, Gate, User])],
   controllers: [SimulationController],
   providers: [SimulationService],
