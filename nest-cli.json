@@ -4,7 +4,10 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "assets": [{
-      "include": "mail/templates/**/*",
+      "include": "mail/templates/**/*.hbs",
+      "outDir": "dist"
+    }, {
+      "include": "ai/**/*.md",
       "outDir": "dist"
     }],
     "deleteOutDir": true,

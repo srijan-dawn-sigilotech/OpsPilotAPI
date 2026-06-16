@@ -3,9 +3,14 @@ import { GoogleGenAI } from '@google/genai';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Repository } from 'typeorm';
-import { promptBuilder } from './prompt-builder';
 import { RunbookGenerator } from './runbook-generator.service';
+import { readFileSync } from 'fs';
+import * as path from 'path';
 
+
+const RUNBOOK_PROMPT_TEMPLATE = readFileSync(
+  path.join(__dirname, './runbook.prompt.md'), 'utf-8',
+);
 
 
 @Injectable()
@@ -24,8 +29,8 @@ export class AiService {
       ? await this.buildRunbookContext(runbookId)
       : '';
 
-    const result = JSON.parse(await this.generateContent(
-      promptBuilder(prompt, runbookContext),
+    const result = this.parseJson(await this.generateContent(
+      this.promptBuilder(prompt, runbookContext),
     ));
 
     const actionHandlers = {
@@ -115,5 +120,25 @@ export class AiService {
     }
 
     throw new Error('AI request failed');
+  }
+
+
+
+  private promptBuilder(prompt: string, runbookContext: string) {
+    return RUNBOOK_PROMPT_TEMPLATE
+      .replace('{{runbookContext}}', runbookContext || 'None')
+      .replace('{{userPrompt}}', prompt);
+  }
+
+
+  private parseJson(response: string) {
+    const start = response.indexOf('{');
+    const end = response.lastIndexOf('}');
+    try {
+      if (start === -1 || end < start) throw new Error();
+      return JSON.parse(response.substring(start, end + 1));
+    } catch {
+      throw new BadRequestException('AI returned invalid JSON');
+    }
   }
 }
