@@ -9,7 +9,7 @@ import { SendTempPasswordSmsDto } from './dto/send-temp-password-sms.dto';
 export class MessagesService {
   private readonly logger = new Logger(MessagesService.name);
   private readonly client: Twilio;
-  private readonly messagingServiceSid: string;
+  private readonly twilioPhoneNumber: string;
   private readonly appUrl: string;
 
 
@@ -21,10 +21,8 @@ export class MessagesService {
       this.configService.getOrThrow('TWILIO_AUTH_TOKEN'),
     );
 
-    this.messagingServiceSid =
-      this.configService.getOrThrow(
-        'TWILIO_MESSAGING_SERVICE_SID',
-      );
+    this.twilioPhoneNumber =
+      this.configService.getOrThrow('TWILIO_PHONE_NUMBER');
     this.appUrl = this.configService.getOrThrow('APP_URL');
   }
 
@@ -82,8 +80,7 @@ export class MessagesService {
         await this.client.messages.create({
           to: payload.to,
           body: payload.message,
-          messagingServiceSid:
-            this.messagingServiceSid,
+          from: this.twilioPhoneNumber,
         });
 
       this.logger.log(

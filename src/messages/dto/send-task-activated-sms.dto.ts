@@ -1,4 +1,4 @@
-import { IsNumber, IsString } from 'class-validator';
+import { IsString } from 'class-validator';
 
 export class SendTaskActivatedSmsDto {
     @IsString()
@@ -13,6 +13,6 @@ export class SendTaskActivatedSmsDto {
     @IsString()
     stageName: string;
 
-    @IsNumber()
+    @IsString()
     phoneNumber: string;
 }

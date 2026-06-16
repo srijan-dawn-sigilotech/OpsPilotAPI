@@ -1,4 +1,4 @@
-import { IsEmail, IsNumber, IsString, } from 'class-validator';
+import { IsEmail, IsString } from 'class-validator';
 
 export class SendTempPasswordSmsDto {
     @IsString()
@@ -13,6 +13,6 @@ export class SendTempPasswordSmsDto {
     @IsString()
     companyName: string;
 
-    @IsNumber()
+    @IsString()
     phoneNumber: string;
 }
