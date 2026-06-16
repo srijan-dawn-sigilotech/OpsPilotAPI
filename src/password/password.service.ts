@@ -41,15 +41,12 @@ export class PasswordService {
     };
 
     await this.mailService.sendTempPasswordMail(payload);
-    return {
-      message: 'Temporary password generated and emailed',
-      payload
-    };
+    return { message: 'Temporary password generated and emailed' };
   }
 
   async resetPassword(userId: number, resetPasswordDto: ResetPasswordDto) {
     const { oldPassword, newPassword, retypePassword } = resetPasswordDto;
-    const user = await this.userRepo.findOne({ where: { userId } });
+    const user = await this.userRepo.findOneBy({ userId });
     if (!user) {
       throw new NotFoundException('User not found');
     }

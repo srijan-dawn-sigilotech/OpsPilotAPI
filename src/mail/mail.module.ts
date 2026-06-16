@@ -33,5 +33,4 @@ import * as path from 'path';
   providers: [MailService],
   exports: [MailService],
 })
-
 export class MailModule {}
