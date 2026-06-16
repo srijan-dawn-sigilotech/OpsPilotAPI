@@ -1,3 +1,5 @@
+import { ActivityLogService } from '@/activity-log/activity-log.service';
+import { ActivityAction } from '@/enums/activity-action.enum';
 import { Gate } from '@/gate/entities/gate.entity';
 import { Runbook } from '@/runbook/entities/runbook.entity';
 import { Stage } from '@/stage/entities/stage.entity';
@@ -8,7 +10,8 @@ import { DataSource, DeepPartial } from 'typeorm';
 @Injectable()
 export class RunbookGenerator {
   constructor(
-    private readonly dataSource: DataSource
+    private readonly dataSource: DataSource,
+    private readonly activityLogService: ActivityLogService,
   ) {}
 
   async createRunbookFromAI(aiResponse: any, createdById: number) {
@@ -96,6 +99,21 @@ export class RunbookGenerator {
         createdTasks[i].dependencyTaskId = taskIdMap.get(dependencyKey) ?? null;
       }
       await manager.save(Task, createdTasks);
+
+      await this.activityLogService.log({
+        runbookId,
+        entityId: runbookId,
+        entityName: runbook.runbookName,
+        action: ActivityAction.RUNBOOK_CREATED_USING_AI,
+        message: `Runbook **${runbook.runbookName}** was Generated Using AI`,
+        performedById: createdById,
+        metadata: {
+          source: 'AI',
+          stageCount: createdStages.length,
+          taskCount: createdTasks.length,
+          gateCount: gateEntities.length,
+        },
+      });
 
       return {
         action: 'CREATE_RUNBOOK',
