@@ -9,16 +9,21 @@ export class FixReadyUpcomingStatusOrder1748160000000
     await queryRunner.startTransaction();
 
     try {
+      if (await queryRunner.hasTable('runbooks')) {
       await queryRunner.query(`
         ALTER TABLE runbooks
         DROP CONSTRAINT "FK_ebd7c9d1807f7be68a4e9aea0e6"
       `);
+      }
 
+      if (await queryRunner.hasTable('stages')) {
       await queryRunner.query(`
         ALTER TABLE stages
         DROP CONSTRAINT "FK_43ba00b136841da57eb5fd238fa"
       `);
+      }
 
+      if (await queryRunner.hasTable('runbook_status')) {
       await queryRunner.query(`
         UPDATE runbook_status
         SET "statusId" = -2
@@ -38,7 +43,9 @@ export class FixReadyUpcomingStatusOrder1748160000000
             "statusName" = 'UPCOMING'
         WHERE "statusId" = -2
       `);
+      }
 
+      if (await queryRunner.hasTable('runbooks')) {
       await queryRunner.query(`
         UPDATE runbooks
         SET "runbookStatusId" = 3
@@ -50,7 +57,9 @@ export class FixReadyUpcomingStatusOrder1748160000000
         SET "runbookStatusId" = 2
         WHERE "runbookStatusId" = 3
       `);
+      }
 
+      if (await queryRunner.hasTable('stage_status')) {
       await queryRunner.query(`
         UPDATE stage_status
         SET "statusId" = -2
@@ -70,7 +79,9 @@ export class FixReadyUpcomingStatusOrder1748160000000
             "statusName" = 'UPCOMING'
         WHERE "statusId" = -2
       `);
+      }
 
+      if (await queryRunner.hasTable('stages')) {
       await queryRunner.query(`
         UPDATE stages
         SET "stageStatusId" = 3
@@ -82,7 +93,9 @@ export class FixReadyUpcomingStatusOrder1748160000000
         SET "stageStatusId" = 2
         WHERE "stageStatusId" = 3
       `);
+      }
 
+      if (await queryRunner.hasTable('runbooks')) {
       await queryRunner.query(`
         ALTER TABLE runbooks
         ADD CONSTRAINT "FK_ebd7c9d1807f7be68a4e9aea0e6"
@@ -91,7 +104,9 @@ export class FixReadyUpcomingStatusOrder1748160000000
         ON DELETE NO ACTION
         ON UPDATE NO ACTION
       `);
+      }
 
+      if (await queryRunner.hasTable('stages')) {
       await queryRunner.query(`
         ALTER TABLE stages
         ADD CONSTRAINT "FK_43ba00b136841da57eb5fd238fa"
@@ -100,6 +115,7 @@ export class FixReadyUpcomingStatusOrder1748160000000
         ON DELETE NO ACTION
         ON UPDATE NO ACTION
       `);
+      }
 
       await queryRunner.commitTransaction();
     } catch (error) {
