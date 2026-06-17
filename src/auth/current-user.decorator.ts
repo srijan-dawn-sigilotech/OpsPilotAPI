@@ -4,6 +4,7 @@ export interface JwtPayload {
   email: string,
   username: string,
   role: string,
+  phoneNumber: string,
 }
 
 export const CurrentUser = createParamDecorator(

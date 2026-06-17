@@ -147,6 +147,7 @@ export class AuthService {
       email: user.email,
       username: user.username,
       role: user.role.roleName,
+      phoneNumber: user.phoneNumber,
       createdAt: user.createdAt,
       company,
     };
