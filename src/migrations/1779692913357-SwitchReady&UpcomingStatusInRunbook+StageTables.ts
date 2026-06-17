@@ -1,9 +1,9 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class FixReadyUpcomingStatusOrder1748160000000
+export class FixReadyUpcomingStatusOrder1779692913357
   implements MigrationInterface
 {
-  name = 'FixReadyUpcomingStatusOrder1748160000000';
+  name = 'FixReadyUpcomingStatusOrder1779692913357';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.startTransaction();
