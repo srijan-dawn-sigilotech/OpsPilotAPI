@@ -9,9 +9,9 @@ export class AzureBlobService {
   private readonly containerClient: ContainerClient;
 
   constructor() {
-    this.containerName = process.env.AZURE_STORAGE_CONTAINER!;
+    this.containerName = process.env.AZURE_STORAGE_CONTAINER as string;
     this.blobServiceClient = BlobServiceClient.fromConnectionString(
-      process.env.AZURE_STORAGE_CONNECTION_STRING!,
+      process.env.AZURE_STORAGE_CONNECTION_STRING as string,
     );
 
     this.containerClient = this.blobServiceClient.getContainerClient(
