@@ -1,5 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 export class UpdateUserRunbookTables1772698104522 implements MigrationInterface {
+  name = 'New1772698104522'
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.renameTable("user", "users");
     await queryRunner.renameColumn("users", "id", "userId");
