@@ -26,6 +26,9 @@ export class User {
   @Column()
   username: string;
 
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  phoneNumber: string | null;
+
   @ManyToOne(() => Role, (role) => role.users, { eager: true })
   @JoinColumn({ name: 'roleId' })
   role: Role;

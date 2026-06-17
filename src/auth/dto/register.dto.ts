@@ -13,6 +13,10 @@ export class RegisterDto {
     @IsString()
     username: string;
 
+    @IsString()
+    @IsOptional()
+    phoneNumber: string;
+
     @ApiProperty({ enum: RoleEnum, example: RoleEnum.OPERATOR })
     @IsEnum(RoleEnum)
     role: RoleEnum;

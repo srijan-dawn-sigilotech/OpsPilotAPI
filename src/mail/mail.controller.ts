@@ -1,7 +1,7 @@
 import { Body, Controller, Post } from '@nestjs/common';
+import { ApiOperation } from '@nestjs/swagger';
 import { MailService } from './mail.service';
 import { SendTempPasswordMailDto } from './dto/send-temp-password-mail.dto';
-import { ApiOperation } from '@nestjs/swagger';
 import { SendTaskActivatedMailDto } from './dto/send-task-activated-mail.dto';
 
 @Controller('mail')
@@ -10,13 +10,13 @@ export class MailController {
 
   @Post('send-temp-password-mail')
   @ApiOperation({ summary: 'Automatically Called Through Password / Temporary Password API' })
-  sendTempPasswordMail(@Body() sendTempPasswordMailDto: SendTempPasswordMailDto) {
-    return this.mailService.sendTempPasswordMail(sendTempPasswordMailDto);
+  sendTempPasswordMail(@Body() dto: SendTempPasswordMailDto) {
+    return this.mailService.sendTempPasswordMail(dto);
   };
 
   @Post('send-task-activated-mail')
   @ApiOperation({ summary: 'Automatically Called Through Task Activation API' })
-  sendTaskActivatedMail(@Body() sendTaskActivatedMailDto: SendTaskActivatedMailDto) {
-    return this.mailService.sendTaskActivatedMail(sendTaskActivatedMailDto);
+  sendTaskActivatedMail(@Body() dto: SendTaskActivatedMailDto) {
+    return this.mailService.sendTaskActivatedMail(dto);
   };
 }

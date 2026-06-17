@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { SendTempPasswordMailDto } from './dto/send-temp-password-mail.dto';
 import { SendTaskActivatedMailDto } from './dto/send-task-activated-mail.dto';
 
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -11,14 +12,17 @@ export class MailService {
   private readonly appUrl: string;
   private readonly supportUrl: string;
 
+
   constructor(
     private readonly mailerService: MailerService,
     private readonly configService: ConfigService,
   ) {
-    this.mailFrom = this.configService.getOrThrow<string>('MAIL_FROM');
-    this.appUrl = this.configService.getOrThrow<string>('APP_URL');
-    this.supportUrl = this.configService.getOrThrow<string>('SUPPORT_URL');
+    this.mailFrom = this.configService.getOrThrow('MAIL_FROM');
+    this.appUrl = this.configService.getOrThrow('APP_URL');
+    this.supportUrl = this.configService.getOrThrow('SUPPORT_URL');
   }
+
+
 
   async sendTempPasswordMail(dto: SendTempPasswordMailDto) {
     await this.sendMail({ to: dto.mailTo,
@@ -37,6 +41,8 @@ export class MailService {
     });
   }
 
+
+
   async sendTaskActivatedMail(dto: SendTaskActivatedMailDto) {
     await this.sendMail({ to: dto.mailTo,
       from: `${dto.companyName} <${this.mailFrom}>`,
@@ -54,6 +60,8 @@ export class MailService {
       },
     });
   }
+
+
 
   private async sendMail(payload: {
     to: string;

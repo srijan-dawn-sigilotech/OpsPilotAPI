@@ -6,6 +6,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import * as crypto from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { MailService } from '@/mail/mail.service';
+import { MessagesService } from '@/messages/messages.service';
 
 @Injectable()
 export class PasswordService {
@@ -13,6 +14,7 @@ export class PasswordService {
     @InjectRepository(User)
     private userRepo: Repository<User>,
     private mailService: MailService,
+    private messagesService: MessagesService,
   ) {}
 
   async generateTemporaryPassword(email: string) {
@@ -40,7 +42,16 @@ export class PasswordService {
       companyName: user.company.companyName
     };
 
-    await this.mailService.sendTempPasswordMail(payload);
+    this.mailService.sendTempPasswordMail(payload);
+    if (user.phoneNumber) {
+      this.messagesService.sendTempPasswordSms({
+        username: user.username,
+        email: user.email,
+        tempPassword,
+        companyName: user.company.companyName,
+        phoneNumber: user.phoneNumber,
+      });
+    }
     return { message: 'Temporary password generated and emailed' };
   }
 

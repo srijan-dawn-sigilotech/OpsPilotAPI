@@ -8,11 +8,10 @@ import { JwtStrategy } from './jwt.strategy';
 import { User } from '@/users/entities/user.entity';
 import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
-import { MailModule } from '@/mail/mail.module';
 import { PasswordModule } from '@/password/password.module';
 
 @Module({
-  imports: [ MailModule, PasswordModule,
+  imports: [PasswordModule,
     TypeOrmModule.forFeature([User, Role, Company]),
     JwtModule.registerAsync({ inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
