@@ -27,7 +27,7 @@ export class AuthService {
     private passwordService: PasswordService,
     private jwtService: JwtService,
     private readonly dataSource: DataSource,
-  ) {}
+  ) { }
 
   async createCompany(companyRegisterDto: CompanyRegisterDto) {
     const [existingCompany, existingUser] = await Promise.all([
@@ -44,7 +44,7 @@ export class AuthService {
 
     const adminRole = await this.roleRepo.findOneByOrFail({ roleName: 'ADMIN' });
     const hashedPassword = await bcrypt.hash(
-      companyRegisterDto.adminPassword + process.env.PEPPER, 
+      companyRegisterDto.adminPassword + process.env.PEPPER,
       Number(process.env.SALT_ROUNDS));
 
     const result = await this.dataSource.transaction(
@@ -171,7 +171,38 @@ export class AuthService {
     };
   }
 
-  async aboutMe(user: JwtPayload) {
-    return { message: 'Current User Info', user };
+  async aboutMe(userId: number) {
+    const user = await this.userRepo
+      .createQueryBuilder('user')
+      .leftJoin('user.role', 'role')
+      .leftJoin('user.company', 'company')
+      .select([
+        'user.userId AS "userId"',
+        'user.email AS "email"',
+        'user.username AS "username"',
+        'role.roleName AS "role"',
+        'user.phoneNumber AS "phoneNumber"',
+        'user.createdAt AS "createdAt"',
+        'company.companyId AS "company_companyId"',
+        'company.companyName AS "company_companyName"',
+      ])
+      .where('user.userId = :userId', { userId })
+      .getRawOne();
+
+    return {
+      message: 'Current User Info',
+      user: {
+        userId: user.userId,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+        phoneNumber: user.phoneNumber,
+        createdAt: user.createdAt,
+        company: {
+          companyId: user.company_companyId,
+          companyName: user.company_companyName,
+        }
+      }
+    };
   }
 }
