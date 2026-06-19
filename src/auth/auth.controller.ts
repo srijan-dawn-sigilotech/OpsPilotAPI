@@ -40,7 +40,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Get('me')
   @ApiOperation({ summary: 'Info About Current User' })
-  aboutMe(@CurrentUser('all') user: JwtPayload) {
-    return this.authService.aboutMe(user);
+  aboutMe(@CurrentUser() userId: number) {
+    return this.authService.aboutMe(userId);
   }
 }
