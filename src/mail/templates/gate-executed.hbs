@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  .email-container { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6; }
+  .header { background-color: #f8f9fa; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+  .content { padding: 30px; border: 1px solid #eee; border-top: none; border-radius: 0 0 8px 8px; }
+  .task-box { background-color: #f4f7ff; border-left: 4px solid #4a90e2; padding: 15px; margin: 20px 0; }
+  .warning-box { background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin: 20px 0; font-size: 0.9em; }
+  .button { display: inline-block; padding: 12px 24px; background-color: #4a90e2; color: #ffffff !important; text-decoration: none; border-radius: 5px; font-weight: bold; margin-top: 10px; }
+  .footer { font-size: 12px; color: #888; text-align: center; margin-top: 20px; }
+  code { background: #eef2f7; padding: 2px 6px; border-radius: 4px; font-weight: bold; color: #d63384; }
+</style>
+</head>
+
+<body>
+  <div class="email-container">
+    
+    <div class="header">
+      <h2 style="margin:0; color: #2c3e50;">
+        Execution Gate Activated ⚙️
+      </h2>
+    </div>
+
+    <div class="content">
+      <p>Hi <strong>{{operatorName}}</strong>,</p>
+
+      <p>
+        A new <strong>execution task</strong> has been assigned to you. Please review the details below and proceed accordingly.
+      </p>
+
+      <div class="task-box">
+        <p style="margin-top:0;"><strong>Task Details:</strong></p>
+        <ul style="list-style: none; padding: 0;">
+          <li><strong>Gate:</strong> <code>{{gateName}}</code></li>
+          <li><strong>Runbook:</strong> {{runbookName}}</li>
+          <li><strong>Stage:</strong> {{stageName}}</li>
+        </ul>
+
+        <a href="{{loginUrl}}" class="button">Open Dashboard</a>
+      </div>
+
+      <div class="warning-box">
+        <strong>Execution Notice:</strong><br>
+        This gate is part of a <strong>execution run</strong>. Your actions will not impact live systems, but will be recorded for evaluation and training purposes.
+      </div>
+
+      <p style="font-size: 0.9em; color: #666;">
+        Please complete the task and provide accurate feedback when marking it as done.
+      </p>
+
+      <hr style="border: 0; border-top: 1px solid #eee; margin: 25px 0;">
+
+      <p><strong>Need help?</strong><br>
+      Visit our <a href="{{supportUrl}}">Help Center</a> if you have any questions.</p>
+
+      <p>Best regards,<br>
+      <strong>The {{companyName}} Team</strong></p>
+    </div>
+
+    <div class="footer">
+      <p>This is an automated notification. Please do not reply directly.</p>
+      <p>&copy; 2026 {{companyName}}. All rights reserved.</p>
+    </div>
+
+  </div>
+</body>
+</html>
