@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -10,7 +10,8 @@ import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
 import { CompanyRegisterDto } from './dto/company-register.dto';
 import { PasswordService } from '@/password/password.service';
-import { JwtPayload } from './current-user.decorator';
+
+
 
 @Injectable()
 export class AuthService {
@@ -27,7 +28,9 @@ export class AuthService {
     private passwordService: PasswordService,
     private jwtService: JwtService,
     private readonly dataSource: DataSource,
-  ) { }
+  ) {}
+
+
 
   async createCompany(companyRegisterDto: CompanyRegisterDto) {
     const [existingCompany, existingUser] = await Promise.all([
@@ -83,6 +86,8 @@ export class AuthService {
     };
   }
 
+
+
   async register(registerDto: RegisterDto, companyId: number) {
     const existing = await this.userRepo.findOneBy({ email: registerDto.email });
     if (existing) {
@@ -99,15 +104,20 @@ export class AuthService {
       throw new NotFoundException(`Company with ID ${companyId} not found`);
     }
 
-    const user = this.userRepo.create({
-      email: registerDto.email,
-      username: registerDto.username,
-      phoneNumber: registerDto?.phoneNumber,
-      role: role,
-      company: company,
-    });
+    if ((registerDto.countryCode === undefined) !== (registerDto.phoneNumber === undefined)) {
+      throw new BadRequestException(
+        'Country Code and Phone Number must be Provided Together',
+      );
+    }
 
-    await this.userRepo.save(user);
+    const user = await this.userRepo.save(
+      this.userRepo.create({
+        email: registerDto.email,
+        username: registerDto.username,
+        countryCode: registerDto?.countryCode,
+        phoneNumber: registerDto?.phoneNumber,
+        role, company,
+    }));
     await this.passwordService.generateTemporaryPassword(user.email);
 
     return {
@@ -116,12 +126,14 @@ export class AuthService {
         userId: user.userId,
         email: user.email,
         username: user.username,
+        countryCode: user.countryCode,
         phoneNumber: user.phoneNumber,
         role: user.role.roleName,
         companyId: user.company.companyId,
-      },
-    };
+    }};
   }
+
+
 
   async login(loginDto: LoginDto) {
     const user = await this.userRepo.findOneBy({ email: loginDto.email });
@@ -171,6 +183,8 @@ export class AuthService {
     };
   }
 
+
+
   async aboutMe(userId: number) {
     const user = await this.userRepo
       .createQueryBuilder('user')
@@ -181,6 +195,7 @@ export class AuthService {
         'user.email AS "email"',
         'user.username AS "username"',
         'role.roleName AS "role"',
+        'user.countryCode AS "countryCode"',
         'user.phoneNumber AS "phoneNumber"',
         'user.createdAt AS "createdAt"',
         'company.companyId AS "company_companyId"',
@@ -196,6 +211,7 @@ export class AuthService {
         email: user.email,
         username: user.username,
         role: user.role,
+        countryCode: user.countryCode,
         phoneNumber: user.phoneNumber,
         createdAt: user.createdAt,
         company: {

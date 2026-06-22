@@ -26,6 +26,9 @@ export class User {
   @Column()
   username: string;
 
+  @Column({ type: 'varchar', length: 2, nullable: true })
+  countryCode: string | null;
+
   @Column({ type: 'varchar', length: 20, nullable: true })
   phoneNumber: string | null;
 
