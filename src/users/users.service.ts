@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
@@ -12,12 +12,19 @@ export class UsersService {
   ) {}
 
   async editUserDetails(dto: EditUserDetailsDto, userId: number) {
+    if ((dto.countryCode === undefined) !== (dto.phoneNumber === undefined)) {
+      throw new BadRequestException(
+        'Country Code and Phone Number must be Provided Together',
+      );
+    }
+
     await this.userRepo.update({ userId }, {
       ...(dto.username !== undefined && {
         username: dto.username
       }),
       ...(dto.phoneNumber !== undefined && {
-        phoneNumber: dto.phoneNumber
+        countryCode: dto.countryCode,
+        phoneNumber: dto.phoneNumber,
       }),
     });
 
@@ -26,6 +33,7 @@ export class UsersService {
       email: user.email,
       role: user.role.roleName,
       username: user.username,
+      countryCode: user.countryCode,
       phoneNumber: user.phoneNumber,
     }, message: 'User Details Updated Successfully'
     }

@@ -8,7 +8,7 @@ import { RolesGuard } from './roles.guard';
 import { Roles } from './roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
 import { CompanyRegisterDto } from './dto/company-register.dto';
-import { CurrentUser, type JwtPayload } from './current-user.decorator';
+import { CurrentUser } from './current-user.decorator';
 
 @Controller('auth')
 export class AuthController {
