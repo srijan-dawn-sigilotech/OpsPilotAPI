@@ -2,35 +2,35 @@
 <html>
 <head>
 <style>
-  .email-container { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333333; line-height: 1.5; }
-  .content-card { background-color: #ffffff; border: 1px solid #e0e0e0; border-radius: 4px; padding: 24px; margin-top: 20px; }
-  .meta-info { margin-bottom: 20px; }
-  .button { display: inline-block; padding: 10px 16px; background-color: #ffffff; color: #333333 !important; text-decoration: none; border: 1px solid #cccccc; border-radius: 4px; font-size: 14px; margin-top: 15px; }
-  h3 { margin-top: 0; font-size: 16px; font-weight: bold; color: #000000; }
-  p { margin: 0 0 16px 0; }
+  .email-container { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6; }
+  .header { background-color: #f8f9fa; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; border: 1px solid #eee; border-bottom: none; }
+  .content { padding: 30px; border: 1px solid #eee; border-radius: 0 0 8px 8px; }
+  .blue-box { background-color: #f4f7ff; border-left: 4px solid #4a90e2; padding: 15px; margin: 20px 0; }
+  .button { display: inline-block; padding: 12px 24px; background-color: #4a90e2; color: #ffffff !important; text-decoration: none; border-radius: 5px; font-weight: bold; margin-top: 15px; }
 </style>
 </head>
 
 <body>
   <div class="email-container">
-    
-    <h3>2. Company account created</h3>
+    <div class="header">
+      <h2 style="margin:0; color: #2c3e50; font-size: 20px;">
+        Your Riyaso account is ready
+      </h2>
+    </div>
 
-    <div class="content-card">
-      <p style="margin-bottom: 20px;"><strong>Subject:</strong> Your Riyaso account is ready</p>
-      
-      <p>Hi {{adminName}},</p>
+    <div class="content">
+      <p><strong>Hi {{operatorName}},</strong></p>
 
       <p>Your company account has been created successfully.</p>
 
-      <div class="meta-info">
-        <strong>Company:</strong> {{companyName}}
-        <strong style="margin-left: 0px;">Your email:</strong> {{adminEmail}}
+      <div class="blue-box">
+        <p style="margin: 0 0 8px 0;"><strong>Company:</strong> {{companyName}}</p>
+        <p style="margin: 0;"><strong>Your email:</strong> {{adminEmail}}</p>
       </div>
 
       <p>You can now invite your team and start building runbooks.</p>
 
-      <a href="{{riyasoUrl}}" class="button">[Go to Riyaso &rarr;]</a>
+      <a href="{{riyasoUrl}}" class="button">Go to Riyaso </a>
     </div>
 
   </div>

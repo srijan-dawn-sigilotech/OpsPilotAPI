@@ -92,7 +92,7 @@ export class MessagesService {
         (error as Error).stack,
       );
 
-      throw new InternalServerErrorException('Failed to send SMS');
+      // throw new InternalServerErrorException('Failed to send SMS');
     }
   }
 }

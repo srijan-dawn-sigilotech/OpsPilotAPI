@@ -1,4 +1,11 @@
-import { Injectable, UnauthorizedException, ConflictException, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  ConflictException,
+  NotFoundException,
+  InternalServerErrorException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -10,8 +17,8 @@ import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
 import { CompanyRegisterDto } from './dto/company-register.dto';
 import { PasswordService } from '@/password/password.service';
-
-
+import { JwtPayload } from './current-user.decorator';
+import { MailService } from '@/mail/mail.service';
 
 @Injectable()
 export class AuthService {
@@ -28,13 +35,14 @@ export class AuthService {
     private passwordService: PasswordService,
     private jwtService: JwtService,
     private readonly dataSource: DataSource,
+    private readonly mailService: MailService,
   ) {}
-
-
 
   async createCompany(companyRegisterDto: CompanyRegisterDto) {
     const [existingCompany, existingUser] = await Promise.all([
-      this.companyRepo.findOneBy({ companyName: companyRegisterDto.companyName }),
+      this.companyRepo.findOneBy({
+        companyName: companyRegisterDto.companyName,
+      }),
       this.userRepo.findOneBy({ email: companyRegisterDto.adminEmail }),
     ]);
 
@@ -45,34 +53,43 @@ export class AuthService {
       throw new ConflictException('Email Already Exists');
     }
 
-    const adminRole = await this.roleRepo.findOneByOrFail({ roleName: 'ADMIN' });
+    const adminRole = await this.roleRepo.findOneByOrFail({
+      roleName: 'ADMIN',
+    });
     const hashedPassword = await bcrypt.hash(
       companyRegisterDto.adminPassword + process.env.PEPPER,
-      Number(process.env.SALT_ROUNDS));
-
-    const result = await this.dataSource.transaction(
-      async (manager) => {
-        const company = manager.create(Company, {
-          companyName: companyRegisterDto.companyName,
-          adminEmail: companyRegisterDto.adminEmail,
-          adminPassword: hashedPassword,
-          description: companyRegisterDto.description,
-        });
-        await manager.save(company);
-
-        const adminUser = manager.create(User, {
-          email: company.adminEmail,
-          password: hashedPassword,
-          isTempPass: false,
-          username: company.companyName,
-          role: adminRole,
-          company,
-        });
-
-        await manager.save(adminUser);
-        return company;
-      },
+      Number(process.env.SALT_ROUNDS),
     );
+
+    const result = await this.dataSource.transaction(async (manager) => {
+      const company = manager.create(Company, {
+        companyName: companyRegisterDto.companyName,
+        adminEmail: companyRegisterDto.adminEmail,
+        adminPassword: hashedPassword,
+        description: companyRegisterDto.description,
+      });
+      await manager.save(company);
+
+      const adminUser = manager.create(User, {
+        email: company.adminEmail,
+        password: hashedPassword,
+        isTempPass: false,
+        username: company.companyName,
+        role: adminRole,
+        company,
+      });
+
+      await manager.save(adminUser);
+      return company;
+    });
+
+    await this.mailService.SendCompanyAccountCreatedMail({
+      operatorName: result.companyName,
+      companyName: result.companyName,
+      adminEmail: result.adminEmail,
+      mailTo: result.adminEmail,
+      riyasoUrl: process.env.APP_URL!,
+    });
 
     return {
       message: 'Company Registered Successfully',
@@ -89,7 +106,9 @@ export class AuthService {
 
 
   async register(registerDto: RegisterDto, companyId: number) {
-    const existing = await this.userRepo.findOneBy({ email: registerDto.email });
+    const existing = await this.userRepo.findOneBy({
+      email: registerDto.email,
+    });
     if (existing) {
       throw new ConflictException('Email Already Exists');
     }
@@ -99,7 +118,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid role');
     }
 
-    const company = await this.companyRepo.findOneBy({ companyId })
+    const company = await this.companyRepo.findOneBy({ companyId });
     if (!company) {
       throw new NotFoundException(`Company with ID ${companyId} not found`);
     }
@@ -142,10 +161,12 @@ export class AuthService {
     }
 
     const isMatch = await bcrypt.compare(
-      loginDto.password + process.env.PEPPER, user.password);
+      loginDto.password + process.env.PEPPER,
+      user.password,
+    );
     if (!isMatch) {
       throw new UnauthorizedException('Invalid Email / Password');
-    };
+    }
 
     const company = {
       companyId: user.company.companyId,
@@ -179,7 +200,8 @@ export class AuthService {
 
     return {
       message: 'Login Successful',
-      access_token: token, expiresAt
+      access_token: token,
+      expiresAt,
     };
   }
 
@@ -217,8 +239,8 @@ export class AuthService {
         company: {
           companyId: user.company_companyId,
           companyName: user.company_companyName,
-        }
-      }
+        },
+      },
     };
   }
 }

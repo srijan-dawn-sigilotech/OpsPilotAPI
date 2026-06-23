@@ -3,8 +3,11 @@ import { MailerService } from '@nestjs-modules/mailer';
 import { ConfigService } from '@nestjs/config';
 import { SendTempPasswordMailDto } from './dto/send-temp-password-mail.dto';
 import { SendTaskActivatedMailDto } from './dto/send-task-activated-mail.dto';
-
-
+import { SendGateActivatedMailDto } from './dto/send-gate-activated-mail.dto';
+import { SendTaskExecutionMailDto } from './dto/send-task-execution-mail.dto';
+import { SendGateExecutionMailDto } from './dto/send-gate-execution-mail.dto';
+import { SendCompanyAccountCreatedMailDto } from './dto/send-company-created.dto';
+import { PasswordChangedEmailDto } from './dto/send-password-changed.dto';
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -35,6 +38,8 @@ export class MailService {
         companyName: dto.companyName,
         mailTo: dto.mailTo,
         tempPassword: dto.tempPassword,
+        adminEmail: dto.adminEmail,
+        role: dto.role,
         loginUrl: this.appUrl,
         supportUrl: this.supportUrl,
       },
@@ -61,6 +66,87 @@ export class MailService {
     });
   }
 
+  async sendGateActivatedMail(dto: SendGateActivatedMailDto) {
+  await this.sendMail({
+    to: dto.mailTo,
+    from: `${dto.companyName} <${this.mailFrom}>`,
+    subject: `Gate Activated: ${dto.gateName}`,
+    template: 'gate-activated',
+    context: {
+      operatorName: dto.operatorName,
+      companyName: dto.companyName,
+      runbookName: dto.runbookName,
+      stageName: dto.stageName,
+      gateName: dto.gateName,
+      loginUrl: this.appUrl,
+      supportUrl: this.supportUrl,
+    },
+  });
+}
+
+async sendTaskExecutionMail(dto: SendTaskExecutionMailDto) {
+  await this.sendMail({
+    to: dto.mailTo,
+    from: `${dto.companyName} <${this.mailFrom}>`,
+    subject: `Task Executed: ${dto.taskName}`,   
+    template: 'task-executed',                  
+    context: {
+      operatorName: dto.operatorName,
+      companyName: dto.companyName,
+      runbookName: dto.runbookName,
+      stageName: dto.stageName,
+      taskName: dto.taskName,
+      loginUrl: this.appUrl,
+      supportUrl: this.supportUrl,
+    },
+  });
+}
+
+async sendGateExecutionMail(dto: SendGateExecutionMailDto) {
+  await this.sendMail({
+    to: dto.mailTo,
+    from: `${dto.companyName} <${this.mailFrom}>`,
+    subject: `Gate Executed: ${dto.gateName}`,  
+    template: 'gate-executed',                
+    context: {
+      operatorName: dto.operatorName,
+      companyName: dto.companyName,
+      runbookName: dto.runbookName,
+      stageName: dto.stageName,
+      gateName: dto.gateName,
+      loginUrl: this.appUrl,
+      supportUrl: this.supportUrl,
+    },
+  });
+}
+
+async SendCompanyAccountCreatedMail(dto:SendCompanyAccountCreatedMailDto) {
+   await this.sendMail({
+    to: dto.mailTo,
+    from: `${dto.companyName} <${this.mailFrom}>`,
+    subject: 'Your Riyaso account is ready',   
+    template: 'company-created',      
+
+    context: {
+      operatorName: dto.operatorName,       
+      companyName: dto.companyName,          
+      adminEmail: dto.adminEmail,          
+      riyasoUrl: dto.riyasoUrl,          
+    },
+  });
+}
+
+async PasswordChangedEmail (dto:PasswordChangedEmailDto) {
+  await this.sendMail({
+    to: dto.recipientEmail,
+    from: `Riyaso <${this.mailFrom}>`,
+    subject: 'Your Riyaso password has been changed',
+    template: 'password-changed',
+    context: {
+      operatorName: dto.operatorName,
+    },
+  });
+}
 
 
   private async sendMail(payload: {
