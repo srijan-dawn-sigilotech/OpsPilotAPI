@@ -39,7 +39,9 @@ export class PasswordService {
       mailTo: user.email,
       tempPassword: tempPassword,
       username: user.username,
-      companyName: user.company.companyName
+      companyName: user.company.companyName,
+      adminEmail: user.company.adminEmail,
+      role: user.role.roleName,
     };
 
     this.mailService.sendTempPasswordMail(payload);
@@ -76,6 +78,10 @@ export class PasswordService {
       Number(process.env.SALT_ROUNDS));
     user.isTempPass = false;
     await this.userRepo.save(user);
+    await this.mailService.PasswordChangedEmail({
+      operatorName: user.username,
+      recipientEmail: user.email,
+    });
     return { message: 'Password reset successful' };
   }
 }

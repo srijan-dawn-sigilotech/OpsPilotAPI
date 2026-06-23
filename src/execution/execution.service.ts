@@ -261,7 +261,7 @@ export class ExecutionService {
       message: `Task **${task.taskName}** has been Activated for Execution. You may start your task.`,
     });
 
-    this.mailService.sendTaskActivatedMail({
+    this.mailService.sendTaskExecutionMail({
       taskName: task.taskName,
       operatorName: task.assignedTo?.username,
       mailTo: task.assignedTo?.email,
@@ -504,13 +504,13 @@ export class ExecutionService {
         });
 
         if (gate.assignedTo?.email) {
-          this.mailService.sendTaskActivatedMail({
+          this.mailService.sendGateExecutionMail({
             operatorName: gate.assignedTo.username,
             mailTo: gate.assignedTo.email,
             companyName: gate.createdBy?.company?.companyName,
             runbookName: gate.runbook?.runbookName,
             stageName: gate.stage?.stageName,
-            taskName: gate.gateName,
+            gateName: gate.gateName,
           });
         }
 

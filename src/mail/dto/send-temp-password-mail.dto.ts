@@ -12,4 +12,10 @@ export class SendTempPasswordMailDto {
 
     @IsString()
     tempPassword: string;
+
+    @IsEmail()
+    adminEmail: string;
+
+    @IsString()
+    role: string;
 }
