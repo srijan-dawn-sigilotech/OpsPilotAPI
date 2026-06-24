@@ -14,6 +14,8 @@ import { NotificationCategories } from '@/enums/notification-categories.enum';
 import { User } from '@/users/entities/user.entity';
 import { MessagesService } from '@/messages/messages.service';
 
+
+
 @Injectable()
 export class SimulationService {
   constructor(
@@ -37,6 +39,8 @@ export class SimulationService {
     private readonly notificationsService: NotificationsService,
     private readonly activityLogService: ActivityLogService,
   ) {}
+
+
 
   async startSimulation(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOneBy({
@@ -103,6 +107,8 @@ export class SimulationService {
     return startSimulation;
   }
 
+
+
   async stopSimulation(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOneBy({
       runbookId,
@@ -125,6 +131,8 @@ export class SimulationService {
 
     return stopSimulation;
   }
+
+
 
   async resetSimulation(runbookId: number, userId: number) {
     const runbook = await this.runbookRepo.findOneBy({
@@ -162,6 +170,8 @@ export class SimulationService {
     return await this.runbookRepo.save(runbook);
   }
 
+
+
   async activateStage(stageId: number) {
     const stage = await this.stageRepo.findOneBy({ stageId });
     if (!stage) {
@@ -178,12 +188,14 @@ export class SimulationService {
 
     for (const task of tasks) {
       if (!task.dependencyTaskId) {
-        await this.sendTaskActivatedMail(task);
+        await this.sendTaskSimulationMail(task);
       }
     }
   }
 
-  async sendTaskActivatedMail(task: Task) {
+
+
+  async sendTaskSimulationMail(task: Task) {
     task.simStatus = SimStatus.ACTIVE;
     await this.taskRepo.save(task);
     if (!task.assignedTo) {
@@ -200,7 +212,7 @@ export class SimulationService {
       message: `Task **${task.taskName}** has been Activated for Simulation. Please provide your feedback.`,
     });
 
-    this.mailService.sendTaskActivatedMail({
+    this.mailService.sendTaskSimulationMail({
       taskName: task.taskName,
       operatorName: task.assignedTo?.username,
       mailTo: task.assignedTo?.email,
@@ -210,7 +222,7 @@ export class SimulationService {
     });
 
     if (task.assignedTo?.phoneNumber) {
-      this.messagesService.sendTaskActivatedSms({
+      this.messagesService.sendTaskSimulationSms({
         operatorName: task.assignedTo?.username,
         taskName: task.taskName,
         runbookName: task.runbook?.runbookName,
@@ -219,6 +231,8 @@ export class SimulationService {
       });
     }
   }
+
+
 
   async nextStage(stageId: number) {
     const stage = await this.stageRepo.findOneBy({ stageId });
@@ -236,6 +250,8 @@ export class SimulationService {
     if (!nextStage) return;
     await this.activateStage(nextStage.stageId);
   }
+
+
 
   async completeTask(taskId: number, feedback: string, userId: number) {
     const task = await this.taskRepo.findOneBy({
@@ -270,6 +286,8 @@ export class SimulationService {
     return simulatedTask;
   }
 
+
+
   async unlockDependents(taskId: number) {
     const dependents = await this.taskRepo.find({
       where: { dependencyTaskId: taskId },
@@ -278,10 +296,12 @@ export class SimulationService {
 
     for (const task of dependents) {
       if (task.simStatus === SimStatus.LOCKED) {
-        await this.sendTaskActivatedMail(task);
+        await this.sendTaskSimulationMail(task);
       }
     }
   }
+
+
 
   async recalculateStage(stageId: number) {
     const tasks = await this.taskRepo.findBy({ stageId });
@@ -320,7 +340,7 @@ export class SimulationService {
         });
 
         if (gate.assignedTo?.email) {
-          this.mailService.sendGateActivatedMail({
+          this.mailService.sendGateSimulationMail({
             operatorName: gate.assignedTo.username,
             mailTo: gate.assignedTo.email,
             companyName: gate.createdBy?.company?.companyName,
@@ -331,7 +351,7 @@ export class SimulationService {
         }
 
         if (gate.assignedTo?.phoneNumber) {
-          this.messagesService.sendTaskActivatedSms({
+          this.messagesService.sendGateSimulationSms({
             operatorName: gate.assignedTo?.username,
             taskName: gate.gateName,
             runbookName: gate.runbook?.runbookName,
@@ -342,6 +362,8 @@ export class SimulationService {
       }
     }
   }
+
+
 
   async updateGate(gateId: number, status: GateSimStatus, userId: number) {
     const gate = await this.gateRepo.findOneBy({
@@ -385,6 +407,8 @@ export class SimulationService {
     return simulatedGate;
   }
 
+
+
   async checkSimulationEnd(runbookId: number) {
     const stages = await this.stageRepo.findBy({ runbookId });
     const allDone = stages.every((s) => s.simStatus === SimStatus.DONE);
@@ -410,6 +434,8 @@ export class SimulationService {
     });
   }
 
+
+
   async getSimulation(runbookId: number, userId: number) {
     return await this.runbookRepo
       .createQueryBuilder('runbook')
@@ -433,6 +459,8 @@ export class SimulationService {
       .addOrderBy('gate.gateId', 'ASC')
       .getOne();
   }
+
+
 
   async getOperatorSimulation(userId: number) {
     return await this.runbookRepo

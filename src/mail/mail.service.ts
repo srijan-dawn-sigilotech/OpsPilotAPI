@@ -1,20 +1,22 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
 import { ConfigService } from '@nestjs/config';
-import { SendTempPasswordMailDto } from './dto/send-temp-password-mail.dto';
-import { SendTaskActivatedMailDto } from './dto/send-task-activated-mail.dto';
-import { SendGateActivatedMailDto } from './dto/send-gate-activated-mail.dto';
-import { SendTaskExecutionMailDto } from './dto/send-task-execution-mail.dto';
-import { SendGateExecutionMailDto } from './dto/send-gate-execution-mail.dto';
-import { SendCompanyAccountCreatedMailDto } from './dto/send-company-created.dto';
-import { PasswordChangedEmailDto } from './dto/send-password-changed.dto';
+import { TempPasswordDto } from './dto/temp-password.dto';
+import { TaskSimulationDto } from './dto/task-simulation.dto';
+import { GateSimulationDto } from './dto/gate-simulation.dto';
+import { TaskExecutionDto } from './dto/task-execution.dto';
+import { GateExecutionDto } from './dto/gate-execution.dto';
+import { CompanyCreatedDto } from './dto/company-created.dto';
+import { PasswordChangedDto } from './dto/password-changed.dto';
+
+
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
   private readonly mailFrom: string;
   private readonly appUrl: string;
   private readonly supportUrl: string;
-
 
   constructor(
     private readonly mailerService: MailerService,
@@ -27,12 +29,43 @@ export class MailService {
 
 
 
-  async sendTempPasswordMail(dto: SendTempPasswordMailDto) {
-    await this.sendMail({ to: dto.mailTo,
+  async sendCompanyAccountCreatedMail(dto: CompanyCreatedDto) {
+    await this.sendMail({
+      to: dto.mailTo,
+      from: `${dto.companyName} <${this.mailFrom}>`,
+      subject: 'Your Riyaso account is ready',
+      template: 'company-created',
+      context: {
+        operatorName: dto.operatorName,
+        companyName: dto.companyName,
+        adminEmail: dto.adminEmail,
+        loginUrl: this.appUrl,
+      },
+    });
+  }
+
+
+
+  async sendPasswordChangedMail(dto: PasswordChangedDto) {
+    await this.sendMail({
+      to: dto.recipientEmail,
+      from: `Riyaso <${this.mailFrom}>`,
+      subject: 'Your Riyaso password has been changed',
+      template: 'password-changed',
+      context: {
+        operatorName: dto.operatorName,
+      },
+    });
+  }
+
+
+
+  async sendTempPasswordMail(dto: TempPasswordDto) {
+    await this.sendMail({
+      to: dto.mailTo,
       from: `${dto.companyName} <${this.mailFrom}>`,
       subject: 'Temporary Password',
-      template: 'temporary-password',
-
+      template: 'temp-password',
       context: {
         username: dto.username,
         companyName: dto.companyName,
@@ -48,12 +81,12 @@ export class MailService {
 
 
 
-  async sendTaskActivatedMail(dto: SendTaskActivatedMailDto) {
-    await this.sendMail({ to: dto.mailTo,
+  async sendTaskSimulationMail(dto: TaskSimulationDto) {
+    await this.sendMail({
+      to: dto.mailTo,
       from: `${dto.companyName} <${this.mailFrom}>`,
-      subject: `Task Activated: ${dto.taskName}`,
-      template: 'task-activated',
-
+      subject: `Task Simulation: ${dto.taskName}`,
+      template: 'task-simulation',
       context: {
         operatorName: dto.operatorName,
         companyName: dto.companyName,
@@ -66,87 +99,66 @@ export class MailService {
     });
   }
 
-  async sendGateActivatedMail(dto: SendGateActivatedMailDto) {
-  await this.sendMail({
-    to: dto.mailTo,
-    from: `${dto.companyName} <${this.mailFrom}>`,
-    subject: `Gate Activated: ${dto.gateName}`,
-    template: 'gate-activated',
-    context: {
-      operatorName: dto.operatorName,
-      companyName: dto.companyName,
-      runbookName: dto.runbookName,
-      stageName: dto.stageName,
-      gateName: dto.gateName,
-      loginUrl: this.appUrl,
-      supportUrl: this.supportUrl,
-    },
-  });
-}
 
-async sendTaskExecutionMail(dto: SendTaskExecutionMailDto) {
-  await this.sendMail({
-    to: dto.mailTo,
-    from: `${dto.companyName} <${this.mailFrom}>`,
-    subject: `Task Executed: ${dto.taskName}`,   
-    template: 'task-executed',                  
-    context: {
-      operatorName: dto.operatorName,
-      companyName: dto.companyName,
-      runbookName: dto.runbookName,
-      stageName: dto.stageName,
-      taskName: dto.taskName,
-      loginUrl: this.appUrl,
-      supportUrl: this.supportUrl,
-    },
-  });
-}
 
-async sendGateExecutionMail(dto: SendGateExecutionMailDto) {
-  await this.sendMail({
-    to: dto.mailTo,
-    from: `${dto.companyName} <${this.mailFrom}>`,
-    subject: `Gate Executed: ${dto.gateName}`,  
-    template: 'gate-executed',                
-    context: {
-      operatorName: dto.operatorName,
-      companyName: dto.companyName,
-      runbookName: dto.runbookName,
-      stageName: dto.stageName,
-      gateName: dto.gateName,
-      loginUrl: this.appUrl,
-      supportUrl: this.supportUrl,
-    },
-  });
-}
+  async sendGateSimulationMail(dto: GateSimulationDto) {
+    await this.sendMail({
+      to: dto.mailTo,
+      from: `${dto.companyName} <${this.mailFrom}>`,
+      subject: `Gate Simulation: ${dto.gateName}`,
+      template: 'gate-simulation',
+      context: {
+        operatorName: dto.operatorName,
+        companyName: dto.companyName,
+        runbookName: dto.runbookName,
+        stageName: dto.stageName,
+        gateName: dto.gateName,
+        loginUrl: this.appUrl,
+        supportUrl: this.supportUrl,
+      },
+    });
+  }
 
-async SendCompanyAccountCreatedMail(dto:SendCompanyAccountCreatedMailDto) {
-   await this.sendMail({
-    to: dto.mailTo,
-    from: `${dto.companyName} <${this.mailFrom}>`,
-    subject: 'Your Riyaso account is ready',   
-    template: 'company-created',      
 
-    context: {
-      operatorName: dto.operatorName,       
-      companyName: dto.companyName,          
-      adminEmail: dto.adminEmail,          
-      riyasoUrl: dto.riyasoUrl,          
-    },
-  });
-}
 
-async PasswordChangedEmail (dto:PasswordChangedEmailDto) {
-  await this.sendMail({
-    to: dto.recipientEmail,
-    from: `Riyaso <${this.mailFrom}>`,
-    subject: 'Your Riyaso password has been changed',
-    template: 'password-changed',
-    context: {
-      operatorName: dto.operatorName,
-    },
-  });
-}
+  async sendTaskExecutionMail(dto: TaskExecutionDto) {
+    await this.sendMail({
+      to: dto.mailTo,
+      from: `${dto.companyName} <${this.mailFrom}>`,
+      subject: `Task Execution: ${dto.taskName}`,
+      template: 'task-execution',
+      context: {
+        operatorName: dto.operatorName,
+        companyName: dto.companyName,
+        runbookName: dto.runbookName,
+        stageName: dto.stageName,
+        taskName: dto.taskName,
+        loginUrl: this.appUrl,
+        supportUrl: this.supportUrl,
+      },
+    });
+  }
+
+
+
+  async sendGateExecutionMail(dto: GateExecutionDto) {
+    await this.sendMail({
+      to: dto.mailTo,
+      from: `${dto.companyName} <${this.mailFrom}>`,
+      subject: `Gate Execution: ${dto.gateName}`,
+      template: 'gate-execution',
+      context: {
+        operatorName: dto.operatorName,
+        companyName: dto.companyName,
+        runbookName: dto.runbookName,
+        stageName: dto.stageName,
+        gateName: dto.gateName,
+        loginUrl: this.appUrl,
+        supportUrl: this.supportUrl,
+      },
+    });
+  }
+
 
 
   private async sendMail(payload: {
@@ -173,7 +185,6 @@ async PasswordChangedEmail (dto:PasswordChangedEmailDto) {
         `Mail failed | template=${payload.template} | to=${payload.to}`,
         (error as Error).stack,
       );
-      throw new InternalServerErrorException('Failed to send email');
     }
   }
 }

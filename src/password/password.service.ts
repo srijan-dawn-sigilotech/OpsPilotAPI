@@ -17,6 +17,8 @@ export class PasswordService {
     private messagesService: MessagesService,
   ) {}
 
+
+
   async generateTemporaryPassword(email: string) {
     const user = await this.userRepo.findOneBy({ email });
     if (!user) {
@@ -25,7 +27,7 @@ export class PasswordService {
 
     const tempPassword = crypto.randomBytes(4).toString('hex');
     const hashedPassword = await bcrypt.hash(
-      tempPassword + process.env.PEPPER, 
+      tempPassword + process.env.PEPPER,
       Number(process.env.SALT_ROUNDS));
     user.password = hashedPassword;
     user.isTempPass = true;
@@ -57,6 +59,8 @@ export class PasswordService {
     return { message: 'Temporary password generated and emailed' };
   }
 
+
+
   async resetPassword(userId: number, resetPasswordDto: ResetPasswordDto) {
     const { oldPassword, newPassword, retypePassword } = resetPasswordDto;
     const user = await this.userRepo.findOneBy({ userId });
@@ -74,11 +78,11 @@ export class PasswordService {
     }
 
     user.password = await bcrypt.hash(
-      newPassword + process.env.PEPPER, 
+      newPassword + process.env.PEPPER,
       Number(process.env.SALT_ROUNDS));
     user.isTempPass = false;
     await this.userRepo.save(user);
-    await this.mailService.PasswordChangedEmail({
+    await this.mailService.sendPasswordChangedMail({
       operatorName: user.username,
       recipientEmail: user.email,
     });

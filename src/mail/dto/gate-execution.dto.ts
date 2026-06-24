@@ -1,8 +1,8 @@
 import { IsEmail, IsString } from 'class-validator';
 
-export class SendTaskExecutionMailDto {
+export class GateExecutionDto {
     @IsString()
-    taskName: string;
+    gateName: string;
 
     @IsString()
     operatorName: string;

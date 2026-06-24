@@ -10,13 +10,13 @@ export class MessagesController {
 
   @Post('temp-password')
   @ApiOperation({ summary: 'Automatically Called Through Password / Temporary Password API' })
-  async sendTempPassword(@Body() dto: SendTempPasswordSmsDto) {
+  sendTempPasswordSms(@Body() dto: SendTempPasswordSmsDto) {
     return this.messagesService.sendTempPasswordSms(dto);
   }
 
   @Post('task-activated')
   @ApiOperation({ summary: 'Automatically Called Through Task Activation API' })
-  async sendTaskActivated(@Body() dto: SendTaskActivatedSmsDto) {
-    return this.messagesService.sendTaskActivatedSms(dto);
+  sendTaskSimulationSms(@Body() dto: SendTaskActivatedSmsDto) {
+    return this.messagesService.sendTaskSimulationSms(dto);
   }
 }

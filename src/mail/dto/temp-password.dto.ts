@@ -1,6 +1,6 @@
 import { IsEmail, IsString, } from 'class-validator';
 
-export class SendTempPasswordMailDto {
+export class TempPasswordDto {
     @IsString()
     companyName: string;
 

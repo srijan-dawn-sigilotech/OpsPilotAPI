@@ -18,7 +18,7 @@
     
     <div class="header">
       <h2 style="margin:0; color: #2c3e50;">
-        Execution Task Activated ⚙️
+        Execution Gate Activated
       </h2>
     </div>
 
@@ -26,13 +26,13 @@
       <p>Hi <strong>{{operatorName}}</strong>,</p>
 
       <p>
-        A new <strong>execution task</strong> has been assigned to you. Please review the details below and proceed accordingly.
+        A new <strong>execution gate</strong> has been assigned to you. Please review the details below and proceed accordingly.
       </p>
 
       <div class="task-box">
-        <p style="margin-top:0;"><strong>Task Details:</strong></p>
+        <p style="margin-top:0;"><strong>Gate Details:</strong></p>
         <ul style="list-style: none; padding: 0;">
-          <li><strong>Task:</strong> <code>{{taskName}}</code></li>
+          <li><strong>Gate:</strong> <code>{{gateName}}</code></li>
           <li><strong>Runbook:</strong> {{runbookName}}</li>
           <li><strong>Stage:</strong> {{stageName}}</li>
         </ul>
@@ -42,11 +42,11 @@
 
       <div class="warning-box">
         <strong>Execution Notice:</strong><br>
-        This task is part of a <strong>execution run</strong>. Your actions will not impact live systems, but will be recorded for evaluation and training purposes.
+        This gate is part of a <strong>execution run</strong>. Your actions will directly affect runbook execution and associated workflow outcomes.
       </div>
 
       <p style="font-size: 0.9em; color: #666;">
-        Please complete the task and provide accurate feedback when marking it as done.
+        Please review the gate and provide your approval to proceed with the workflow.
       </p>
 
       <hr style="border: 0; border-top: 1px solid #eee; margin: 25px 0;">

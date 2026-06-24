@@ -4,7 +4,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SendTaskActivatedSmsDto } from './dto/send-task-activated-sms.dto';
 import { SendTempPasswordSmsDto } from './dto/send-temp-password-sms.dto';
 
-
 @Injectable()
 export class MessagesService {
   private readonly logger = new Logger(MessagesService.name);
@@ -31,42 +30,75 @@ export class MessagesService {
   async sendTempPasswordSms(dto: SendTempPasswordSmsDto) {
     const message =
     `Hi ${dto.username},
-
     Welcome to Riyaso!
 
     Email: ${dto.email}
     Temporary Password: ${dto.tempPassword}
-
     Login: ${this.appUrl}
 
     Please change your password after your first login.
-
     The ${dto.companyName} Team`;
-
-    await this.sendSms({
-      to: dto.phoneNumber,
-      message,
-    });
+    await this.sendSms({to: dto.phoneNumber, message});
   }
 
 
 
-  async sendTaskActivatedSms(dto: SendTaskActivatedSmsDto) {
+  async sendTaskSimulationSms(dto: SendTaskActivatedSmsDto) {
     const message =
     `Hi ${dto.operatorName},
-
-    Your Task has been Activated.
+    A task has been assigned to you for simulation.
 
     Task: ${dto.taskName}
     Runbook: ${dto.runbookName}
     Stage: ${dto.stageName}
 
     Open Dashboard: ${this.appUrl}`;
+    await this.sendSms({to: dto.phoneNumber, message});
+  }
 
-    await this.sendSms({
-      to: dto.phoneNumber,
-      message,
-    });
+
+
+  async sendGateSimulationSms(dto: SendTaskActivatedSmsDto) {
+    const message =
+    `Hi ${dto.operatorName},
+    A decision gate has been assigned to you for simulation.
+
+    Gate: ${dto.taskName}
+    Runbook: ${dto.runbookName}
+    Stage: ${dto.stageName}
+
+    Open Dashboard: ${this.appUrl}`;
+    await this.sendSms({to: dto.phoneNumber, message});
+  }
+
+
+
+  async sendTaskExecutionSms(dto: SendTaskActivatedSmsDto) {
+    const message =
+    `Hi ${dto.operatorName},
+    A task has been assigned to you for execution.
+
+    Task: ${dto.taskName}
+    Runbook: ${dto.runbookName}
+    Stage: ${dto.stageName}
+
+    Open Dashboard: ${this.appUrl}`;
+    await this.sendSms({to: dto.phoneNumber, message});
+  }
+
+
+
+  async sendGateExecutionSms(dto: SendTaskActivatedSmsDto) {
+    const message =
+    `Hi ${dto.operatorName},
+    A decision gate has been assigned to you for execution.
+
+    Gate: ${dto.taskName}
+    Runbook: ${dto.runbookName}
+    Stage: ${dto.stageName}
+
+    Open Dashboard: ${this.appUrl}`;
+    await this.sendSms({to: dto.phoneNumber, message});
   }
 
 
