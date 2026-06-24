@@ -1,8 +1,9 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
-import { GoogleGenAI } from '@google/genai';
+import { Inject, Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { OpenAI } from 'openai';
+import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Runbook } from '@/runbook/entities/runbook.entity';
-import { Repository } from 'typeorm';
+import { AiUsageService } from './ai-usage.service';
 import { RunbookGenerator } from './runbook-generator.service';
 import { readFileSync } from 'fs';
 import * as path from 'path';
@@ -18,13 +19,17 @@ export class AiService {
   constructor(
     @InjectRepository(Runbook)
     private readonly runbookRepo: Repository<Runbook>,
+    private readonly aiUsageService: AiUsageService,
     private readonly runbookGenerator: RunbookGenerator,
-    private readonly ai: GoogleGenAI,
+
+    @Inject('AZURE_OPENAI_CLIENT')
+    private readonly ai: OpenAI,
   ) {}
 
 
 
   async chat(userId: number, prompt: string, runbookId?: number) {
+    await this.aiUsageService.consumeQuota(userId);
     const runbookContext = runbookId
       ? await this.buildRunbookContext(runbookId)
       : '';
@@ -89,24 +94,20 @@ export class AiService {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         const response: any = await Promise.race([
-          this.ai.models.generateContent({
-            model: 'gemini-2.5-flash',
-            contents: prompt,
-            config: {
+          this.ai.responses.create({
+            model: process.env.AZURE_OPENAI_DEPLOYMENT,
+            input: prompt,
               temperature: 0.2,
-              topP: 0.8,
-              maxOutputTokens: 4000,
-              responseMimeType: 'application/json',
-            },
+              max_output_tokens: 4000,
           }),
 
           new Promise((resolve, reject) =>
             setTimeout(() => reject(
-              new Error('Gemini request timeout')),
+              new Error('Azure OpenAI Request Timeout')),
               30000)),
         ]);
 
-        return response.text?.trim() || '';
+        return response.output_text?.trim() ?? '';
       } catch (error: any) {
         const retryable = [429, 503].includes(error?.status);
         if (!retryable || attempt === maxRetries) throw error;
@@ -119,7 +120,7 @@ export class AiService {
       }
     }
 
-    throw new Error('AI request failed');
+    throw new Error('Azure OpenAI Request Failed');
   }
 
 

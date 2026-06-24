@@ -1,11 +1,4 @@
-import {
-  Injectable,
-  UnauthorizedException,
-  ConflictException,
-  NotFoundException,
-  InternalServerErrorException,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -17,7 +10,6 @@ import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
 import { CompanyRegisterDto } from './dto/company-register.dto';
 import { PasswordService } from '@/password/password.service';
-import { JwtPayload } from './current-user.decorator';
 import { MailService } from '@/mail/mail.service';
 
 @Injectable()

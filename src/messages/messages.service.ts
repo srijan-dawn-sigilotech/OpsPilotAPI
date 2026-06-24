@@ -1,6 +1,6 @@
 import { Twilio } from 'twilio';
 import { ConfigService } from '@nestjs/config';
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { SendTaskActivatedSmsDto } from './dto/send-task-activated-sms.dto';
 import { SendTempPasswordSmsDto } from './dto/send-temp-password-sms.dto';
 
@@ -91,8 +91,6 @@ export class MessagesService {
         `SMS failed | to=${payload.to}`,
         (error as Error).stack,
       );
-
-      // throw new InternalServerErrorException('Failed to send SMS');
     }
   }
 }
