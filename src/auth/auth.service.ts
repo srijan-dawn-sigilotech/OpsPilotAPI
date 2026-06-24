@@ -12,15 +12,15 @@ import { CompanyRegisterDto } from './dto/company-register.dto';
 import { PasswordService } from '@/password/password.service';
 import { MailService } from '@/mail/mail.service';
 
+
+
 @Injectable()
 export class AuthService {
   constructor(
     @InjectRepository(User)
     private userRepo: Repository<User>,
-
     @InjectRepository(Role)
     private roleRepo: Repository<Role>,
-
     @InjectRepository(Company)
     private companyRepo: Repository<Company>,
 
@@ -29,6 +29,8 @@ export class AuthService {
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
   ) {}
+
+
 
   async createCompany(companyRegisterDto: CompanyRegisterDto) {
     const [existingCompany, existingUser] = await Promise.all([
@@ -53,7 +55,8 @@ export class AuthService {
       Number(process.env.SALT_ROUNDS),
     );
 
-    const result = await this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(
+      async (manager) => {
       const company = manager.create(Company, {
         companyName: companyRegisterDto.companyName,
         adminEmail: companyRegisterDto.adminEmail,
@@ -75,12 +78,11 @@ export class AuthService {
       return company;
     });
 
-    await this.mailService.SendCompanyAccountCreatedMail({
+    await this.mailService.sendCompanyAccountCreatedMail({
       operatorName: result.companyName,
       companyName: result.companyName,
       adminEmail: result.adminEmail,
       mailTo: result.adminEmail,
-      riyasoUrl: process.env.APP_URL!,
     });
 
     return {

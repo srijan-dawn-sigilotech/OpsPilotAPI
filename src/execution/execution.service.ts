@@ -271,7 +271,7 @@ export class ExecutionService {
     });
 
     if (task.assignedTo?.phoneNumber) {
-      this.messagesService.sendTaskActivatedSms({
+      this.messagesService.sendTaskExecutionSms({
         operatorName: task.assignedTo?.username,
         taskName: task.taskName,
         runbookName: task.runbook?.runbookName,
@@ -515,7 +515,7 @@ export class ExecutionService {
         }
 
         if (gate.assignedTo?.phoneNumber) {
-          this.messagesService.sendTaskActivatedSms({
+          this.messagesService.sendGateExecutionSms({
             operatorName: gate.assignedTo?.username,
             taskName: gate.gateName,
             runbookName: gate.runbook?.runbookName,
