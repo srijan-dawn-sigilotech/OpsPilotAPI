@@ -1,11 +1,10 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import Redis from 'ioredis';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 
 @Injectable()
 export class AiUsageService {
   constructor(
-    @Inject(Redis)
-    private readonly redis: Redis,
+    private readonly dataSource: DataSource
   ) {}
 
   private readonly userLimit =
@@ -14,40 +13,43 @@ export class AiUsageService {
   private readonly platformLimit =
     Number(process.env.AI_PLATFORM_DAILY_LIMIT ?? 200);
 
-  async consumeQuota(userId: number) {
-    const date = new Date().toISOString().slice(0, 10);
 
-    const userKey = `ai:user:${userId}:${date}`;
-    const platformKey = `ai:platform:${date}`;
+  async validateUsage(userId: number) {
+    const [[user], [platform]] = await Promise.all([
+      this.dataSource.query(
+        `SELECT "requestCount" FROM ai_usage WHERE
+        "userId" = $1 AND "usageDate" = CURRENT_DATE`,
+        [userId]),
 
-    const [userCount, platformCount] =
-      await this.redis.mget(userKey, platformKey);
+      this.dataSource.query(
+        `SELECT COALESCE(SUM("requestCount"), 0) total
+        FROM ai_usage WHERE "usageDate" = CURRENT_DATE`,
+      ),
+    ]);
 
-    if (+userCount! >= this.userLimit) {
+
+    if((user?.requestCount ?? 0) >= this.userLimit) {
       throw new ForbiddenException(
-        'Daily AI limit reached for this account',
+        'Daily AI limit reached for this account'
       );
     }
 
-    if (+platformCount! >= this.platformLimit) {
+    if(+platform.total >= this.platformLimit) {
       throw new ForbiddenException(
-        'Platform AI daily limit reached',
+        'Platform AI daily limit reached'
       );
     }
+  }
 
-    const ttl = Math.ceil(
-      (
-        new Date().setHours(24, 0, 0, 0) -
-        Date.now()
-      ) / 1000,
-    );
 
-    await this.redis
-      .multi()
-      .incr(userKey)
-      .expire(userKey, ttl)
-      .incr(platformKey)
-      .expire(platformKey, ttl)
-      .exec();
+  async incrementUsage(userId: number) {
+    await this.dataSource.query(
+      `INSERT INTO ai_usage
+      ("userId", "usageDate", "requestCount", "lastUsedAt")
+      VALUES ($1, CURRENT_DATE, 1, NOW())
+      ON CONFLICT ("userId", "usageDate")
+      DO UPDATE SET "lastUsedAt" = NOW(),
+      "requestCount" = ai_usage."requestCount" + 1`,
+      [userId]);
   }
 }

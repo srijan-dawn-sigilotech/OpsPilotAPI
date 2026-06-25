@@ -29,7 +29,7 @@ export class AiService {
 
 
   async chat(userId: number, prompt: string, runbookId?: number) {
-    await this.aiUsageService.consumeQuota(userId);
+    await this.aiUsageService.validateUsage(userId);
     const runbookContext = runbookId
       ? await this.buildRunbookContext(runbookId)
       : '';
@@ -43,6 +43,7 @@ export class AiService {
         this.runbookGenerator.createRunbookFromAI(result, userId),
     };
 
+    await this.aiUsageService.incrementUsage(userId);
     return actionHandlers[result.action]?.() ?? result;
   }
 

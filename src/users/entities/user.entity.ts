@@ -8,6 +8,7 @@ import { Task } from '@/task/entities/task.entity';
 import { Gate } from '@/gate/entities/gate.entity';
 import { Attachments } from '@/attachments/entities/attachments.entity';
 import { NotificationRecipients } from '@/notifications/entities/notification-recipients.entity';
+import { AiUsage } from '@/ai/entities/ai-usage.entity';
 
 @Entity('users')
 export class User {
@@ -76,4 +77,7 @@ export class User {
 
   @Column({ default: 0 })
   unreadNotificationCount: number;
+
+  @OneToMany(() => AiUsage, aiUsage => aiUsage.user)
+  aiUsages: AiUsage[];
 }

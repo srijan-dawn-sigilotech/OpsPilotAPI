@@ -88,7 +88,7 @@ export class RunbookService {
       .leftJoinAndSelect('stage.tasks', 'task')
       .where('runbook.isDeleted = false')
       .andWhere('task.assignedToId = :userId', { userId })
-      .orderBy('runbook.runbookId', 'ASC')
+      .orderBy('runbook.runbookId', 'DESC')
       .distinct(true);
 
     if (runbookStatus) {
@@ -132,7 +132,7 @@ export class RunbookService {
             statusName: runbookStatus.toUpperCase()
           }
         })
-      }, order: { runbookId: 'ASC' }
+      }, order: { runbookId: 'DESC' }
     });
   }
 
