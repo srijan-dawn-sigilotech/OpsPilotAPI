@@ -8,12 +8,11 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ActivityLogModule } from '@/activity-log/activity-log.module';
 import { OpenAI } from 'openai';
 import { AiUsageService } from './ai-usage.service';
-import { RedisModule } from './redis.module';
 
 
 @Module({
   imports: [
-    RedisModule, ConfigModule, ActivityLogModule,
+    ConfigModule, ActivityLogModule,
     TypeOrmModule.forFeature([Runbook]),
   ],
   controllers: [AiController],

@@ -479,7 +479,7 @@ export class SimulationService {
       .andWhere(`(task.taskId IS NOT NULL OR gate.gateId IS NOT NULL)`)
       .addSelect(['creator.userId', 'creator.username'])
 
-      .orderBy('runbook.runbookId', 'ASC')
+      .orderBy('runbook.runbookId', 'DESC')
       .addOrderBy('stage.stageId', 'ASC')
       .addOrderBy('task.taskId', 'ASC')
       .addOrderBy('gate.gateId', 'ASC')
