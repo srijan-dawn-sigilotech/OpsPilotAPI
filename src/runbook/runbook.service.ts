@@ -123,18 +123,87 @@ export class RunbookService {
 
 
 
+  // async filter(userId: number, runbookStatus?: string) {
+  //   return this.runbookRepo.find({
+  //     where: {
+  //       createdById: userId, isDeleted: false,
+  //       ...(runbookStatus && {
+  //         runbookStatus: {
+  //           statusName: runbookStatus.toUpperCase()
+  //         }
+  //       })
+  //     }, order: { runbookId: 'ASC' }
+  //   });
+  // }
   async filter(userId: number, runbookStatus?: string) {
-    return this.runbookRepo.find({
-      where: {
-        createdById: userId, isDeleted: false,
-        ...(runbookStatus && {
-          runbookStatus: {
-            statusName: runbookStatus.toUpperCase()
-          }
-        })
-      }, order: { runbookId: 'ASC' }
+  const qb = this.runbookRepo
+    .createQueryBuilder('runbook')
+    .leftJoinAndSelect('runbook.runbookStatus', 'runbookStatus')
+    .where('runbook.createdById = :userId', { userId })
+    .andWhere('runbook.isDeleted = false');
+
+  if (runbookStatus) {
+    qb.andWhere('UPPER(runbookStatus.statusName) = :status', {
+      status: runbookStatus.toUpperCase(),
     });
   }
+
+  qb.addSelect(
+    `EXISTS (
+      SELECT 1
+      FROM tasks task
+      INNER JOIN task_status taskStatus
+        ON taskStatus."statusId" = task."taskStatusId"
+      WHERE task."runbookId" = runbook."runbookId"
+        AND task."isDeleted" = false
+        AND taskStatus."statusName" = :blockedStatus
+    )`,
+    'hasBlockedTask',
+  );
+
+  qb.addSelect(
+    `EXISTS (
+      SELECT 1
+      FROM gates gate
+      WHERE gate."runbookId" = runbook."runbookId"
+        AND gate."isDeleted" = false
+        AND gate."gateStatus" = :rejectedStatus
+    )`,
+    'hasRejectedGate',
+  );
+
+  qb.setParameters({
+    blockedStatus: 'BLOCKED',
+    rejectedStatus: 'REJECTED',
+  });
+
+  qb.orderBy('runbook.runbookId', 'ASC');
+
+  const { entities, raw } = await qb.getRawAndEntities();
+
+  return entities.map((runbook, index) => {
+    const hasBlocked =
+      raw[index].hasBlockedTask === true ||
+      raw[index].hasBlockedTask === 'true';
+
+    const hasRejected =
+      raw[index].hasRejectedGate === true ||
+      raw[index].hasRejectedGate === 'true';
+
+    let presentStatus = 'OK';
+
+    if (hasBlocked) {
+      presentStatus = 'BLOCKED';
+    } else if (hasRejected) {
+      presentStatus = 'REJECTED';
+    }
+
+    return {
+      ...runbook,
+      presentStatus, 
+    };
+  });
+}
 
 
 
@@ -147,6 +216,60 @@ export class RunbookService {
     if (!runbook) { throw new NotFoundException('Runbook not found'); }
     return runbook;
   }
+
+//   async findOne(runbookId: number, userId: number) {
+//   const runbook = await this.runbookRepo.findOne({
+//     where: { runbookId, createdById: userId, isDeleted: false },
+//     relations: { stages: { tasks: true, gates: true } },
+//     order: {
+//       stages: {
+//         stageId: 'ASC',
+//         tasks: { taskId: 'ASC' },
+//         gates: { gateId: 'ASC' },
+//       },
+//     },
+//   });
+
+//   if (!runbook) {
+//     throw new NotFoundException('Runbook not found');
+//   }
+
+//   //  Compute presentStatus (same logic as filter)
+//   let hasBlocked = false;
+//   let hasRejected = false;
+
+//   for (const stage of runbook.stages || []) {
+//     // Check tasks
+//     for (const task of stage.tasks || []) {
+//       if (
+//         task.taskStatus?.statusName?.toUpperCase() === 'BLOCKED'
+//       ) {
+//         hasBlocked = true;
+//       }
+//     }
+
+//     // Check gates
+//     for (const gate of stage.gates || []) {
+//       if (gate.gateStatus?.toUpperCase() === 'REJECTED') {
+//         hasRejected = true;
+//       }
+//     }
+//   }
+
+//   let presentStatus = 'OK';
+
+//   if (hasBlocked) {
+//     presentStatus = 'BLOCKED';
+//   } else if (hasRejected) {
+//     presentStatus = 'REJECTED';
+//   }
+
+//   // Attach without breaking existing response
+//   return {
+//     ...runbook,
+//     presentStatus,
+//   };
+// }
 
 
 
