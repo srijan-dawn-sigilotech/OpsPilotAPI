@@ -387,6 +387,26 @@ export class ExecutionService {
 
 
 
+  async restartBlockedTask(taskId: number, userId: number) {
+    const task = await this.taskRepo.findOneBy({ taskId, createdById: userId });
+    if (!task) {
+      throw new NotFoundException(`Task ${taskId} not found`);
+    }
+    if (task.taskStatus.statusName === TaskStatusEnum.NOT_STARTED) {
+      throw new BadRequestException('Commander cannot Restart a task which has not even Started.')
+    }
+
+    const blockedTaskExists = await this.taskRepo.existsBy({
+      runbookId: task.runbookId,
+      taskStatus: { statusName: TaskStatusEnum.BLOCKED }
+    });
+    if (!blockedTaskExists) {
+      throw new BadRequestException('Commander can Restart a task only if there is a Blocked task in the Runbook')
+    }
+  }
+
+
+
   async completeTask(files: Express.Multer.File[], completeTaskDto: CompleteTaskDto, userId: number) {
     const task = await this.taskRepo.findOneBy({ taskId: completeTaskDto.taskId, assignedToId: userId });
     if (!task) {
