@@ -107,8 +107,12 @@ export class RunbookService {
       .leftJoinAndSelect('r.runbookStatus', 'rs')
       .leftJoinAndSelect('r.stages', 's')
       .leftJoinAndSelect('s.tasks', 't')
+      .leftJoinAndSelect('s.gates', 'g')
       .where('r.isDeleted = false')
-      .andWhere('t.assignedToId = :userId', { userId })
+      .andWhere(
+        '(t.assignedToId = :userId OR g.assignedToId = :userId)',
+          { userId }
+        )
       .distinct(true)
       .orderBy('r.runbookId', 'DESC');
 
@@ -242,15 +246,55 @@ export class RunbookService {
 
 
 
+  // async findOne(runbookId: number, userId: number) {
+  //   const runbook = await this.runbookRepo.findOne({
+  //     where: { runbookId, createdById: userId, isDeleted: false },
+  //     relations: { stages: { tasks: true, gates: true } },
+  //     order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' } } }
+  //   });
+  //   if (!runbook) { throw new NotFoundException('Runbook not found'); }
+  //   return runbook;
+  // }
   async findOne(runbookId: number, userId: number) {
-    const runbook = await this.runbookRepo.findOne({
-      where: { runbookId, createdById: userId, isDeleted: false },
-      relations: { stages: { tasks: true, gates: true } },
-      order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' } } }
-    });
-    if (!runbook) { throw new NotFoundException('Runbook not found'); }
-    return runbook;
+  const runbook = await this.runbookRepo.findOne({
+    where: [
+      {
+        runbookId,
+        createdById: userId,
+        isDeleted: false,
+      },
+      {
+        runbookId,
+        isDeleted: false,
+        stages: {
+          tasks: {
+            assignedToId: userId,
+          },
+        },
+      },
+    ],
+    relations: {
+      stages: {
+        tasks: true,
+        gates: true,
+      },
+      runbookStatus: true,
+    },
+    order: {
+      stages: {
+        stageId: 'ASC',
+        tasks: { taskId: 'ASC' },
+        gates: { gateId: 'ASC' },
+      },
+    },
+  });
+
+  if (!runbook) {
+    throw new NotFoundException('Runbook not found');
   }
+
+  return runbook;
+}
 
 
 
