@@ -29,8 +29,8 @@ export class ExecutionController {
 
   @Post('/activate-task/:id')
   @ApiOperation({ summary: 'Activate a Particular Task by taskId' })
-  activateTask(@Param('id') taskId: number, @CurrentUser() userId: number) {
-    return this.executionService.activateTask(taskId, userId);
+  restartBlockedTask(@Param('id') taskId: number, @CurrentUser() userId: number) {
+    return this.executionService.restartBlockedTask(taskId, userId);
   }
 
   @Roles(RoleEnum.ADMIN, RoleEnum.COMMANDER, RoleEnum.OPERATOR)

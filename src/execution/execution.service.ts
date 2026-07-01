@@ -8,7 +8,7 @@ import { Stage } from '@/stage/entities/stage.entity';
 import { Task } from '@/task/entities/task.entity';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { CompleteTaskDto } from './dto/complete-task.dto';
 import { TaskDependencyEnum } from '@/enums/task-dependency.enum';
 import { GateStatus } from '@/enums/gate-status.enum';
@@ -54,6 +54,7 @@ export class ExecutionService {
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
 
+    private readonly dataSource: DataSource,
     private readonly mailService: MailService,
     private readonly messagesService: MessagesService,
     private readonly attachmentsService: AttachmentsService,
@@ -393,16 +394,45 @@ export class ExecutionService {
       throw new NotFoundException(`Task ${taskId} not found`);
     }
     if (task.taskStatus.statusName === TaskStatusEnum.NOT_STARTED) {
-      throw new BadRequestException('Commander cannot Restart a task which has not even Started.')
+      throw new BadRequestException('Commander cannot Restart a task which has not been Started.');
     }
 
-    const blockedTaskExists = await this.taskRepo.existsBy({
-      runbookId: task.runbookId,
-      taskStatus: { statusName: TaskStatusEnum.BLOCKED }
-    });
+    const notStarted = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.NOT_STARTED });
+    const blocked = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.BLOCKED });
+
+    const blockedTaskExists = await this.dataSource.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM "tasks" t
+        WHERE t."runbookId" = $1 AND t."taskStatusId" = $2
+        UNION ALL
+        SELECT 1 FROM "gates" g
+        WHERE g."runbookId" = $1 AND g."gateStatus" = $3
+      ) AS EXISTS;
+      `, [task.runbookId, blocked.statusId, GateStatus.REJECTED]);
+
     if (!blockedTaskExists) {
-      throw new BadRequestException('Commander can Restart a task only if there is a Blocked task in the Runbook')
+      throw new BadRequestException('Commander can Restart a task only if the Runbook contains a Blocked task or a Rejected gate.');
     }
+
+    await this.dataSource.transaction(async (manager) => {
+      await Promise.all([ manager.query(`
+        WITH RECURSIVE dependent_tasks AS (
+          SELECT "taskId" FROM "tasks" WHERE "taskId" = $1
+          UNION ALL SELECT t."taskId" FROM "tasks" t
+          JOIN dependent_tasks dt ON t."dependencyTaskId" = dt."taskId"
+        )
+        UPDATE "tasks" SET "taskStatusId" = $2
+        WHERE "taskId" IN (SELECT "taskId" FROM dependent_tasks)
+        OR ("runbookId" = $3 AND "stageId" > $4);
+        `, [taskId, notStarted.statusId, task.runbookId, task.stageId]),
+
+        manager.query(`UPDATE "gates" SET "gateStatus" = $1
+          WHERE "runbookId" = $2 AND "stageId" >= $3;
+        `, [GateStatus.LOCKED, task.runbookId, task.stageId]),
+      ]);
+    });
+
+    await this.activateTask(taskId, userId);
   }
 
 
