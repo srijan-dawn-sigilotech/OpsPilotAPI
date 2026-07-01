@@ -60,7 +60,7 @@ export class ExecutionService {
     private readonly attachmentsService: AttachmentsService,
     private readonly notificationsService: NotificationsService,
     private readonly activityLogService: ActivityLogService,
-  ) { }
+  ) {}
 
 
 
@@ -393,6 +393,7 @@ export class ExecutionService {
 
     const notStarted = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.NOT_STARTED });
     const blocked = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.BLOCKED });
+    const active = await this.stageStatusRepo.findOneByOrFail({ statusName: StageStatusEnum.ACTIVE });
 
     const blockedTaskExists = await this.dataSource.query(`
       SELECT EXISTS (
@@ -408,24 +409,31 @@ export class ExecutionService {
       throw new BadRequestException('Commander can Restart a task only if the Runbook contains a Blocked task or a Blocked gate.');
     }
 
-    await this.dataSource.transaction(async (manager) => {
-      await Promise.all([manager.query(`
-        WITH RECURSIVE dependent_tasks AS (
-          SELECT "taskId" FROM "tasks" WHERE "taskId" = $1
-          UNION ALL SELECT t."taskId" FROM "tasks" t
-          JOIN dependent_tasks dt ON t."dependencyTaskId" = dt."taskId"
-        )
-        UPDATE "tasks" SET "taskStatusId" = $2
-        WHERE "taskId" IN (SELECT "taskId" FROM dependent_tasks)
-        OR ("runbookId" = $3 AND "stageId" > $4);
-        `, [taskId, notStarted.statusId, task.runbookId, task.stageId]),
+    await this.dataSource.transaction(
+      async (manager) => { await Promise.all([
+        manager.query(`
+          WITH RECURSIVE dependent_tasks AS (
+            SELECT "taskId" FROM "tasks" WHERE "taskId" = $1
+            UNION ALL SELECT t."taskId" FROM "tasks" t
+            JOIN dependent_tasks dt ON t."dependencyTaskId" = dt."taskId"
+          )
+          UPDATE "tasks" SET "taskStatusId" = $2
+          WHERE "taskId" IN (SELECT "taskId" FROM dependent_tasks);
+        `, [taskId, notStarted.statusId]),
 
-        manager.query(`UPDATE "gates" SET "gateStatus" = $1
-          WHERE "runbookId" = $2 AND "stageId" >= $3;
+        manager.query(`
+          UPDATE "gates" SET "gateStatus" = $1
+          WHERE "runbookId" = $2 AND "stageId" = $3;
         `, [GateStatus.LOCKED, task.runbookId, task.stageId]),
+
+        manager.query(`
+          UPDATE "stages" SET "stageStatusId" = $1
+          WHERE "runbookId" = $2 AND "stageId" = $3;
+        `, [active.statusId, task.runbookId, task.stageId]),
       ]);
     });
 
+    await this.resetNextStages(task.stageId, task.runbookId);
     await this.activateTask(taskId, userId);
   }
 
@@ -608,6 +616,7 @@ export class ExecutionService {
         throw new BadRequestException('Gate Status cannot be set to LOCKED');
       }
       case GateStatus.ACTIVE: {
+        await this.resetNextStages(gate.stageId, gate.runbookId);
         return this.activateGate(gateId, userId);
       }
 
@@ -670,6 +679,33 @@ export class ExecutionService {
         return completedGate;
       }
     }
+  }
+
+
+
+  async resetNextStages(stageId: number, runbookId: number) {
+    await this.dataSource.transaction(
+      async (manager) => { await Promise.all([
+        manager.query(`
+          UPDATE "tasks" SET "taskStatusId" = (
+            SELECT "statusId" FROM "task_status"
+            WHERE "statusName" = 'NOT_STARTED'
+          ) WHERE "runbookId" = $1 AND "stageId" > $2;
+          `, [runbookId, stageId]),
+
+        manager.query(`
+          UPDATE "gates" SET "gateStatus" = 'LOCKED'
+          WHERE "runbookId" = $1 AND "stageId" > $2;
+          `, [runbookId, stageId]),
+
+        manager.query(`
+          UPDATE "stages" SET "stageStatusId" = (
+            SELECT "statusId" FROM "stage_status"
+            WHERE "statusName" = 'COMPLETED'
+          ) WHERE "runbookId" = $1 AND "stageId" > $2;
+          `, [runbookId, stageId]),
+      ]);
+    });
   }
 
 
