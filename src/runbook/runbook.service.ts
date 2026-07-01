@@ -64,7 +64,7 @@ export class RunbookService {
         startDate: dto.startDate,
         runbookStatusId: status.statusId,
         createdById: userId,
-    }));
+      }));
 
     this.activityLogService.log({
       runbookId: runbook.runbookId,
@@ -80,7 +80,7 @@ export class RunbookService {
   }
 
 
-
+/*
   async assignedRunbooks(userId: number, runbookStatus?: string) {
     const qb = this.runbookRepo.createQueryBuilder('runbook')
       .leftJoinAndSelect('runbook.runbookStatus', 'runbookStatus')
@@ -99,6 +99,79 @@ export class RunbookService {
     return qb.getMany();
   }
 
+*/
+
+  async assignedRunbooks(userId: number, runbookStatus?: string) {
+    const qb = this.runbookRepo
+      .createQueryBuilder('r')
+      .leftJoinAndSelect('r.runbookStatus', 'rs')
+      .leftJoinAndSelect('r.stages', 's')
+      .leftJoinAndSelect('s.tasks', 't')
+      .leftJoinAndSelect('s.gates', 'g')
+      .where('r.isDeleted = false')
+      .andWhere(
+        '(t.assignedToId = :userId OR g.assignedToId = :userId)',
+          { userId }
+        )
+      .distinct(true)
+      .orderBy('r.runbookId', 'DESC');
+
+    if (runbookStatus) {
+      qb.andWhere('UPPER(rs.statusName) = :status', {
+        status: runbookStatus.toUpperCase(),
+      });
+    }
+
+    const runbooks = await qb.getMany();
+    const activeRunbookIds = runbooks
+      .filter(r => r.runbookStatus.statusName === RunbookStatusEnum.ACTIVE)
+      .map(r => r.runbookId);
+    if (!activeRunbookIds.length) {
+      return runbooks.map(r => ({ ...r, presentStatus: 'OK' }));
+    }
+
+    const statuses = await this.runbookRepo
+      .createQueryBuilder('r')
+      .select('r.runbookId', 'runbookId')
+      .addSelect(`
+        EXISTS (
+          SELECT 1
+          FROM tasks t
+          JOIN task_status ts
+            ON ts."statusId" = t."taskStatusId"
+          WHERE t."runbookId" = r."runbookId"
+            AND t."isDeleted" = false
+            AND ts."statusName" = :blocked
+        )
+      `, 'blocked')
+      .addSelect(`
+        EXISTS (
+          SELECT 1
+          FROM gates g
+          WHERE g."runbookId" = r."runbookId"
+            AND g."isDeleted" = false
+            AND g."gateStatus" = :rejected
+        )
+      `, 'rejected')
+      .where('r.runbookId IN (:...ids)', { ids: activeRunbookIds })
+      .setParameters({
+        blocked: 'BLOCKED',
+        rejected: GateStatus.REJECTED,
+      })
+      .getRawMany();
+
+    const statusMap = new Map<number, string>();
+    for (const s of statuses) {
+      statusMap.set(Number(s.runbookId),
+        s.blocked ? 'BLOCKED' :
+        s.rejected ? 'REJECTED' : 'OK'
+      );
+    }
+
+    return runbooks.map(runbook => ({ ...runbook,
+      presentStatus: statusMap.get(runbook.runbookId) ?? 'OK',
+    }));
+  }
 
 
   async countRunbooksByStatus(userId: number) {
@@ -122,7 +195,7 @@ export class RunbookService {
   }
 
 
-
+/*
   async filter(userId: number, runbookStatus?: string) {
     return this.runbookRepo.find({
       where: {
@@ -134,19 +207,94 @@ export class RunbookService {
         })
       }, order: { runbookId: 'DESC' }
     });
+*/
+
+  async filter(userId: number, runbookStatus?: string) {
+    const qb = this.runbookRepo.createQueryBuilder('r')
+      .leftJoinAndSelect('r.runbookStatus', 'rs')
+      .where('r.createdById = :userId', { userId })
+      .andWhere('r.isDeleted = false')
+      .orderBy('r.runbookId', 'DESC');
+
+    if (runbookStatus) {
+      qb.andWhere('UPPER(rs.statusName) = :status', {
+        status: runbookStatus.toUpperCase(),
+      });
+    }
+
+    qb.addSelect(`CASE
+      WHEN rs."statusName" = 'ACTIVE' THEN EXISTS (
+        SELECT 1 FROM tasks t
+        JOIN task_status ts ON ts."statusId" = t."taskStatusId"
+        WHERE t."runbookId" = r."runbookId"
+          AND ts."statusName" = 'BLOCKED'
+      ) ELSE FALSE END`, 'blocked',
+    ).addSelect(`CASE
+      WHEN rs."statusName" = 'ACTIVE' THEN EXISTS (
+        SELECT 1 FROM gates g
+        WHERE g."runbookId" = r."runbookId"
+          AND g."gateStatus" = 'REJECTED'
+      ) ELSE FALSE END`, 'rejected',
+    );
+
+    const { entities, raw } = await qb.getRawAndEntities();
+    return entities.map((runbook, i) => ({ ...runbook,
+      presentStatus: raw[i].blocked ? 'BLOCKED'
+        : raw[i].rejected ? 'REJECTED' : 'OK'
+    }));
   }
 
 
 
+  // async findOne(runbookId: number, userId: number) {
+  //   const runbook = await this.runbookRepo.findOne({
+  //     where: { runbookId, createdById: userId, isDeleted: false },
+  //     relations: { stages: { tasks: true, gates: true } },
+  //     order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' } } }
+  //   });
+  //   if (!runbook) { throw new NotFoundException('Runbook not found'); }
+  //   return runbook;
+  // }
   async findOne(runbookId: number, userId: number) {
-    const runbook = await this.runbookRepo.findOne({
-      where: { runbookId, createdById: userId, isDeleted: false },
-      relations: { stages: { tasks: true, gates: true } },
-      order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' } } }
-    });
-    if (!runbook) { throw new NotFoundException('Runbook not found'); }
-    return runbook;
+  const runbook = await this.runbookRepo.findOne({
+    where: [
+      {
+        runbookId,
+        createdById: userId,
+        isDeleted: false,
+      },
+      {
+        runbookId,
+        isDeleted: false,
+        stages: {
+          tasks: {
+            assignedToId: userId,
+          },
+        },
+      },
+    ],
+    relations: {
+      stages: {
+        tasks: true,
+        gates: true,
+      },
+      runbookStatus: true,
+    },
+    order: {
+      stages: {
+        stageId: 'ASC',
+        tasks: { taskId: 'ASC' },
+        gates: { gateId: 'ASC' },
+      },
+    },
+  });
+
+  if (!runbook) {
+    throw new NotFoundException('Runbook not found');
   }
+
+  return runbook;
+}
 
 
 
@@ -276,9 +424,9 @@ export class RunbookService {
 
   async getTemplates(userId: number) {
     return await this.runbookRepo.createQueryBuilder('r')
-    .innerJoin('runbook_templates', 't', 't.runbookId = r.runbookId')
-    .where('r.createdById = :userId', { userId }).andWhere('r.runbookStatusId = 5')
-    .andWhere('r.isDeleted = false').orderBy('r.runbookId', 'ASC').getMany();
+      .innerJoin('runbook_templates', 't', 't.runbookId = r.runbookId')
+      .where('r.createdById = :userId', { userId }).andWhere('r.runbookStatusId = 5')
+      .andWhere('r.isDeleted = false').orderBy('r.runbookId', 'ASC').getMany();
   }
 
   async createTemplate(runbookId: number, userId: number) {
@@ -332,10 +480,15 @@ export class RunbookService {
         throw new NotFoundException('Runbook not Found as Template');
       }
 
-      const runbook = await runbookRepo.findOne({ where: { runbookId },
-        relations: { stages: { tasks: true, gates: true }},
-        order: { stages: { stageId: 'ASC', 
-          tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' }}},
+      const runbook = await runbookRepo.findOne({
+        where: { runbookId },
+        relations: { stages: { tasks: true, gates: true } },
+        order: {
+          stages: {
+            stageId: 'ASC',
+            tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' }
+          }
+        },
       });
 
       if (!runbook) {
@@ -402,7 +555,8 @@ export class RunbookService {
       }
 
       const dependencyRows = allTasks.filter(t => t.dependencyTaskId)
-        .map(t => ({ id: taskIdMap.get(t.taskId)!,
+        .map(t => ({
+          id: taskIdMap.get(t.taskId)!,
           dependencyTaskId: taskIdMap.get(t.dependencyTaskId!),
         }));
 
@@ -445,7 +599,8 @@ export class RunbookService {
         metadata: { newRunbook },
       });
 
-      return await runbookRepo.findOne({ where: { runbookId: newRunbookId },
+      return await runbookRepo.findOne({
+        where: { runbookId: newRunbookId },
         relations: { stages: { tasks: true, gates: true } },
         order: { stages: { stageId: 'ASC', tasks: { taskId: 'ASC' }, gates: { gateId: 'ASC' } } }
       });
