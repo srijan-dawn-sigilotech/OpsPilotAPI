@@ -393,7 +393,7 @@ export class ExecutionService {
 
     const notStarted = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.NOT_STARTED });
     const blocked = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.BLOCKED });
-    const active = await this.stageStatusRepo.findOneByOrFail({ statusName: StageStatusEnum.ACTIVE });
+    const draft = await this.stageStatusRepo.findOneByOrFail({ statusName: StageStatusEnum.DRAFT });
 
     const blockedTaskExists = await this.dataSource.query(`
       SELECT EXISTS (
@@ -429,7 +429,7 @@ export class ExecutionService {
         manager.query(`
           UPDATE "stages" SET "stageStatusId" = $1
           WHERE "runbookId" = $2 AND "stageId" = $3;
-        `, [active.statusId, task.runbookId, task.stageId]),
+        `, [draft.statusId, task.runbookId, task.stageId]),
       ]);
     });
 
@@ -701,7 +701,7 @@ export class ExecutionService {
         manager.query(`
           UPDATE "stages" SET "stageStatusId" = (
             SELECT "statusId" FROM "stage_status"
-            WHERE "statusName" = 'COMPLETED'
+            WHERE "statusName" = 'DRAFT'
           ) WHERE "runbookId" = $1 AND "stageId" > $2;
           `, [runbookId, stageId]),
       ]);
