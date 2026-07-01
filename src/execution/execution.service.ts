@@ -420,7 +420,7 @@ export class ExecutionService {
         OR ("runbookId" = $3 AND "stageId" > $4);
         `, [taskId, notStarted.statusId, task.runbookId, task.stageId]),
 
-      manager.query(`UPDATE "gates" SET "gateStatus" = $1
+        manager.query(`UPDATE "gates" SET "gateStatus" = $1
           WHERE "runbookId" = $2 AND "stageId" >= $3;
         `, [GateStatus.LOCKED, task.runbookId, task.stageId]),
       ]);
