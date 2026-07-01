@@ -17,6 +17,7 @@ import { GateStatus } from '@/enums/gate-status.enum';
 import { RunbookTemplates } from './entities/runbook-templates.entity';
 import { ActivityLogService } from '@/activity-log/activity-log.service';
 import { ActivityAction } from '@/enums/activity-action.enum';
+import { TaskStatusEnum } from '@/enums/task-status.enum';
 
 
 
@@ -134,44 +135,35 @@ export class RunbookService {
       .createQueryBuilder('r')
       .select('r.runbookId', 'runbookId')
       .addSelect(`
-        EXISTS (
-          SELECT 1
-          FROM tasks t
+        EXISTS (SELECT 1 FROM tasks t
           JOIN task_status ts
             ON ts."statusId" = t."taskStatusId"
           WHERE t."runbookId" = r."runbookId"
             AND t."isDeleted" = false
-            AND ts."statusName" = :blocked
-        )
-      `, 'blocked')
+            AND ts."statusName" = :taskBlocked
+      )`, 'taskBlocked')
       .addSelect(`
-        EXISTS (
-          SELECT 1
-          FROM gates g
+        EXISTS (SELECT 1 FROM gates g
           WHERE g."runbookId" = r."runbookId"
             AND g."isDeleted" = false
-            AND g."gateStatus" = :rejected
-        )
-      `, 'rejected')
+            AND g."gateStatus" = :gateBlocked
+      )`, 'gateBlocked')
       .where('r.runbookId IN (:...ids)', { ids: activeRunbookIds })
       .setParameters({
-        blocked: 'BLOCKED',
-        rejected: GateStatus.REJECTED,
+        taskBlocked: TaskStatusEnum.BLOCKED,
+        gateBlocked: GateStatus.BLOCKED,
       })
       .getRawMany();
 
-    const statusMap = new Map<number, string>();
-    for (const s of statuses) {
-      statusMap.set(Number(s.runbookId),
-        s.blocked ? 'BLOCKED' :
-        s.rejected ? 'REJECTED' : 'OK'
-      );
-    }
-
-    return runbooks.map(runbook => ({ ...runbook,
-      presentStatus: statusMap.get(runbook.runbookId) ?? 'OK',
+    const statusMap = new Map(
+      statuses.map(s => [Number(s.runbookId),
+        s.taskBlocked || s.gateBlocked ? 'BLOCKED' : 'OK'
+    ]));
+    return runbooks.map(r => ({ ...r,
+      presentStatus: statusMap.get(r.runbookId) ?? 'OK'
     }));
   }
+
 
 
   async countRunbooksByStatus(userId: number) {
@@ -233,14 +225,14 @@ export class RunbookService {
       WHEN rs."statusName" = 'ACTIVE' THEN EXISTS (
         SELECT 1 FROM gates g
         WHERE g."runbookId" = r."runbookId"
-          AND g."gateStatus" = 'REJECTED'
-      ) ELSE FALSE END`, 'rejected',
+          AND g."gateStatus" = 'BLOCKED'
+      ) ELSE FALSE END`, 'blocked',
     );
 
     const { entities, raw } = await qb.getRawAndEntities();
     return entities.map((runbook, i) => ({ ...runbook,
       presentStatus: raw[i].blocked ? 'BLOCKED'
-        : raw[i].rejected ? 'REJECTED' : 'OK'
+        : raw[i].blocked ? 'BLOCKED' : 'OK'
     }));
   }
 
