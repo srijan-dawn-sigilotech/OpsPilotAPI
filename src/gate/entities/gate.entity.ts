@@ -18,6 +18,9 @@ export class Gate {
   @Column({ nullable: true })
   decisionMaker: string;
 
+  @Column({ type: 'timestamp', nullable: true })
+  completedAt: Date | null;
+
   @Column({ type: 'enum', enum: GateStatus, default: GateStatus.LOCKED })
   gateStatus: GateStatus;
 

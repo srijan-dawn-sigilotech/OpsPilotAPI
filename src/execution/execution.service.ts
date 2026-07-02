@@ -8,7 +8,7 @@ import { Stage } from '@/stage/entities/stage.entity';
 import { Task } from '@/task/entities/task.entity';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { DataSource, IsNull, Not, Repository } from 'typeorm';
 import { CompleteTaskDto } from './dto/complete-task.dto';
 import { TaskDependencyEnum } from '@/enums/task-dependency.enum';
 import { GateStatus } from '@/enums/gate-status.enum';
@@ -113,18 +113,14 @@ export class ExecutionService {
       metadata: { startExecution },
     });
 
-    void (async () => {
-      const firstStage = await this.stageRepo.findOne({
-        where: { runbookId }, order: { stageId: 'ASC' }
-      });
+    const firstStage = await this.stageRepo.findOne({
+      where: { runbookId }, order: { stageId: 'ASC' }
+    });
 
-      if (!firstStage) {
-        throw new NotFoundException(`First stage for runbook ${runbookId} not found`);
-      }
-
-      await this.activateStage(firstStage.stageId);
-    })().catch(console.error);
-
+    if (!firstStage) {
+      throw new NotFoundException(`First stage for runbook ${runbookId} not found`);
+    }
+    await this.activateStage(firstStage.stageId);
     return startExecution;
   }
 
@@ -146,7 +142,7 @@ export class ExecutionService {
 
     await this.stageRepo.update({ runbookId }, { stageStatusId: stageStatus.statusId });
     await this.taskRepo.update({ runbookId }, { taskStatusId: blockedStatus.statusId });
-    await this.gateRepo.update({ runbookId }, { gateStatus: GateStatus.REJECTED });
+    await this.gateRepo.update({ runbookId }, { gateStatus: GateStatus.BLOCKED });
 
     runbook.runbookStatus = completedStatus;
     const stopExecution = await this.runbookRepo.save(runbook);
@@ -239,7 +235,6 @@ export class ExecutionService {
     if (!task) {
       throw new NotFoundException(`Task ${taskId} not found`);
     }
-
     if (!task.assignedTo) {
       throw new BadRequestException(`User not assigned to ${task.taskId} - ${task.taskName}`);
     }
@@ -250,16 +245,16 @@ export class ExecutionService {
     }
 
     task.taskStatus = readyStatus;
-    task.startTime = task.endTime = task.actualDuration = null;
-    task.feedbackOutput = '';
     await this.taskRepo.save(task);
+    const message = task.startTime ? `Task **${task.taskName}** has been Reactivated for Execution.`
+      : `Task **${task.taskName}** has been Activated for Execution.`;
 
     this.notificationsService.createNotification({
       category: NotificationCategories.TASK_EXECUTION,
       runbookId: task.runbookId,
       taskId: task.taskId,
       title: `Task Execution Activated: ${task.taskName}`,
-      message: `Task **${task.taskName}** has been Activated for Execution. You may start your task.`,
+      message,
     });
 
     this.mailService.sendTaskExecutionMail({
@@ -320,17 +315,16 @@ export class ExecutionService {
       throw new NotFoundException('Task Status = IN_PROGRESS not found');
     }
 
-    void (async () => {
-      const dependents = await this.taskRepo.find({
-        where: { dependencyTaskId: task.taskId,
-          dependency: { dependencyName: TaskDependencyEnum.START_TO_START }
-        }, order: { taskId: 'ASC' },
-      });
+    const dependents = await this.taskRepo.find({
+      where: {
+        dependencyTaskId: task.taskId,
+        dependency: { dependencyName: TaskDependencyEnum.START_TO_START }
+      }, order: { taskId: 'ASC' },
+    });
 
-      for (const next_task of dependents) {
-        await this.activateTask(next_task.taskId, next_task.createdById);
-      }
-    })().catch(console.error);
+    for (const next_task of dependents) {
+      await this.activateTask(next_task.taskId, next_task.createdById);
+    }
 
     task.startTime = new Date();
     task.taskStatus = inProgressStatus;
@@ -399,6 +393,7 @@ export class ExecutionService {
 
     const notStarted = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.NOT_STARTED });
     const blocked = await this.taskStatusRepo.findOneByOrFail({ statusName: TaskStatusEnum.BLOCKED });
+    const draft = await this.stageStatusRepo.findOneByOrFail({ statusName: StageStatusEnum.DRAFT });
 
     const blockedTaskExists = await this.dataSource.query(`
       SELECT EXISTS (
@@ -408,30 +403,37 @@ export class ExecutionService {
         SELECT 1 FROM "gates" g
         WHERE g."runbookId" = $1 AND g."gateStatus" = $3
       ) AS EXISTS;
-      `, [task.runbookId, blocked.statusId, GateStatus.REJECTED]);
+      `, [task.runbookId, blocked.statusId, GateStatus.BLOCKED]);
 
     if (!blockedTaskExists) {
-      throw new BadRequestException('Commander can Restart a task only if the Runbook contains a Blocked task or a Rejected gate.');
+      throw new BadRequestException('Commander can Restart a task only if the Runbook contains a Blocked task or a Blocked gate.');
     }
 
-    await this.dataSource.transaction(async (manager) => {
-      await Promise.all([ manager.query(`
-        WITH RECURSIVE dependent_tasks AS (
-          SELECT "taskId" FROM "tasks" WHERE "taskId" = $1
-          UNION ALL SELECT t."taskId" FROM "tasks" t
-          JOIN dependent_tasks dt ON t."dependencyTaskId" = dt."taskId"
-        )
-        UPDATE "tasks" SET "taskStatusId" = $2
-        WHERE "taskId" IN (SELECT "taskId" FROM dependent_tasks)
-        OR ("runbookId" = $3 AND "stageId" > $4);
-        `, [taskId, notStarted.statusId, task.runbookId, task.stageId]),
+    await this.dataSource.transaction(
+      async (manager) => { await Promise.all([
+        manager.query(`
+          WITH RECURSIVE dependent_tasks AS (
+            SELECT "taskId" FROM "tasks" WHERE "taskId" = $1
+            UNION ALL SELECT t."taskId" FROM "tasks" t
+            JOIN dependent_tasks dt ON t."dependencyTaskId" = dt."taskId"
+          )
+          UPDATE "tasks" SET "taskStatusId" = $2
+          WHERE "taskId" IN (SELECT "taskId" FROM dependent_tasks);
+        `, [taskId, notStarted.statusId]),
 
-        manager.query(`UPDATE "gates" SET "gateStatus" = $1
-          WHERE "runbookId" = $2 AND "stageId" >= $3;
+        manager.query(`
+          UPDATE "gates" SET "gateStatus" = $1
+          WHERE "runbookId" = $2 AND "stageId" = $3;
         `, [GateStatus.LOCKED, task.runbookId, task.stageId]),
+
+        manager.query(`
+          UPDATE "stages" SET "stageStatusId" = $1
+          WHERE "runbookId" = $2 AND "stageId" = $3;
+        `, [draft.statusId, task.runbookId, task.stageId]),
       ]);
     });
 
+    await this.resetNextStages(task.stageId, task.runbookId);
     await this.activateTask(taskId, userId);
   }
 
@@ -493,19 +495,17 @@ export class ExecutionService {
       metadata: { completedTask },
     });
 
-    void (async () => {
-      const dependents = await this.taskRepo.find({
-        where: { dependencyTaskId: task.taskId,
-          dependency: { dependencyName: TaskDependencyEnum.FINISH_TO_START }
-        }, order: { taskId: 'ASC' },
-      });
+    const dependents = await this.taskRepo.find({
+      where: {
+        dependencyTaskId: task.taskId,
+        dependency: { dependencyName: TaskDependencyEnum.FINISH_TO_START }
+      }, order: { taskId: 'ASC' },
+    });
 
-      for (const next_task of dependents) {
-        await this.activateTask(next_task.taskId, next_task.createdById);
-      }
-      await this.recalculateStage(task.stageId);
-    })().catch(console.error);
-
+    for (const next_task of dependents) {
+      await this.activateTask(next_task.taskId, next_task.createdById);
+    }
+    await this.recalculateStage(task.stageId);
     return completedTask;
   }
 
@@ -518,8 +518,10 @@ export class ExecutionService {
     );
     if (!allDone) return;
 
-    const gates = await this.gateRepo.find({ where: { stageId },
-      relations: ['assignedTo', 'createdBy', 'runbook', 'stage'] });
+    const gates = await this.gateRepo.find({
+      where: { stageId },
+      relations: ['assignedTo', 'createdBy', 'runbook', 'stage']
+    });
 
     if (!gates.length) {
       const stage = await this.stageRepo.findOneBy({ stageId });
@@ -542,38 +544,59 @@ export class ExecutionService {
 
     for (const gate of gates) {
       if (gate.gateStatus === GateStatus.LOCKED) {
-        gate.gateStatus = GateStatus.ACTIVE;
-        await this.gateRepo.save(gate);
-
-        this.notificationsService.createNotification({
-          category: NotificationCategories.GATE_EXECUTION,
-          runbookId: gate.runbookId,
-          gateId: gate.gateId,
-          title: `Gate Execution Activated: ${gate.gateName}`,
-          message: `Decision gate **${gate.gateName}** has been Activated for Execution.`,
-        });
-
-        if (gate.assignedTo?.email) {
-          this.mailService.sendGateExecutionMail({
-            operatorName: gate.assignedTo.username,
-            mailTo: gate.assignedTo.email,
-            companyName: gate.createdBy?.company?.companyName,
-            runbookName: gate.runbook?.runbookName,
-            stageName: gate.stage?.stageName,
-            gateName: gate.gateName,
-          });
-        }
-
-        if (gate.assignedTo?.phoneNumber) {
-          this.messagesService.sendGateExecutionSms({
-            operatorName: gate.assignedTo?.username,
-            taskName: gate.gateName,
-            runbookName: gate.runbook?.runbookName,
-            stageName: gate.stage?.stageName,
-            phoneNumber: gate.assignedTo?.phoneNumber,
-          });
-        }
+        await this.activateGate(gate.gateId, gate.createdById);
       }
+    }
+  }
+
+
+
+  async activateGate(gateId: number, createdById: number) {
+    const gate = await this.gateRepo.findOne({
+      where: { gateId, createdById },
+      relations: ['assignedTo', 'createdBy', 'runbook', 'stage'],
+    });
+
+    if (!gate) {
+      throw new NotFoundException(`Gate ${gateId} not found`);
+    }
+
+    if (!gate.assignedTo) {
+      throw new BadRequestException(`User not assigned to ${gate.gateId} - ${gate.gateName}`);
+    }
+
+    gate.gateStatus = GateStatus.ACTIVE;
+    await this.gateRepo.save(gate);
+    const message = gate.completedAt ? `Decision gate **${gate.gateName}** has been Activated for Execution.`
+      : `Decision gate **${gate.gateName}** has been Reactivated for Execution.`
+
+    this.notificationsService.createNotification({
+      category: NotificationCategories.GATE_EXECUTION,
+      runbookId: gate.runbookId,
+      gateId: gate.gateId,
+      title: `Gate Execution Activated: ${gate.gateName}`,
+      message,
+    });
+
+    if (gate.assignedTo?.email) {
+      this.mailService.sendGateExecutionMail({
+        operatorName: gate.assignedTo.username,
+        mailTo: gate.assignedTo.email,
+        companyName: gate.createdBy?.company?.companyName,
+        runbookName: gate.runbook?.runbookName,
+        stageName: gate.stage?.stageName,
+        gateName: gate.gateName,
+      });
+    }
+
+    if (gate.assignedTo?.phoneNumber) {
+      this.messagesService.sendGateExecutionSms({
+        operatorName: gate.assignedTo?.username,
+        taskName: gate.gateName,
+        runbookName: gate.runbook?.runbookName,
+        stageName: gate.stage?.stageName,
+        phoneNumber: gate.assignedTo?.phoneNumber,
+      });
     }
   }
 
@@ -584,50 +607,105 @@ export class ExecutionService {
     if (!gate) {
       throw new NotFoundException(`Gate ${gateId} not found`);
     }
-
-    if (gate.gateStatus !== GateStatus.ACTIVE) {
-      throw new BadRequestException(`Gate ${gateId} is not ACTIVE yet`);
+    if (gate.runbook?.executionPaused) {
+      throw new BadRequestException(`Execution for this Runbook ${gate.runbookId} is Paused.`)
     }
-    gate.gateStatus = status as GateStatus;
-    const completedGate = await this.gateRepo.save(gate);
 
-    this.activityLogService.log({
-      runbookId: gate.runbookId,
-      entityId: gate.gateId,
-      entityName: gate.gateName,
-      action: ActivityAction.GATE_COMPLETED,
-      message: `Gate **${gate.gateName}** has Completed Execution`,
-      performedById: userId,
-      metadata: { completedGate },
+    switch (status) {
+      case GateStatus.LOCKED: {
+        throw new BadRequestException('Gate Status cannot be set to LOCKED');
+      }
+      case GateStatus.ACTIVE: {
+        await this.resetNextStages(gate.stageId, gate.runbookId);
+        return this.activateGate(gateId, userId);
+      }
+
+      case GateStatus.APPROVED: {
+        gate.gateStatus = GateStatus.APPROVED;
+        gate.completedAt = new Date();
+        const completedGate = await this.gateRepo.save(gate);
+
+        this.activityLogService.log({
+          runbookId: gate.runbookId,
+          entityId: gate.gateId,
+          entityName: gate.gateName,
+          action: ActivityAction.GATE_COMPLETED,
+          message: `Decision Gate **${gate.gateName}** has been Approved`,
+          performedById: userId,
+          metadata: { completedGate },
+        });
+
+        const hasPendingGate = await this.gateRepo.existsBy({
+          stageId: gate.stageId,
+          gateStatus: Not(GateStatus.APPROVED),
+        });
+
+        if (hasPendingGate) return completedGate;
+        const completedStatus = await this.stageStatusRepo.findOneByOrFail({ statusName: StageStatusEnum.COMPLETED });
+        await this.stageRepo.update(
+          { stageId: gate.stageId },
+          { stageStatus: completedStatus },
+        );
+
+        await this.nextStage(gate.stageId);
+        await this.checkExecutionEnd(gate.runbookId);
+        return completedGate;
+      }
+
+      case GateStatus.BLOCKED: {
+        gate.gateStatus = GateStatus.BLOCKED;
+        gate.completedAt = new Date();
+        const completedGate = await this.gateRepo.save(gate);
+
+        this.activityLogService.log({
+          runbookId: gate.runbookId,
+          entityId: gate.gateId,
+          entityName: gate.gateName,
+          action: ActivityAction.GATE_COMPLETED,
+          message: `Decision Gate **${gate.gateName}** has been Blocked`,
+          performedById: userId,
+          metadata: { completedGate },
+        });
+
+        this.notificationsService.createNotification({
+          category: NotificationCategories.GATE_EXECUTION,
+          runbookId: gate.runbookId,
+          gateId: gate.gateId,
+          recipientIds: [gate.createdById],
+          title: `Gate Execution Blocked: ${gate.gateName}`,
+          message: `Decision Gate **${gate.gateName}** has been Blocked. Please review and take appropriate action.`,
+        });
+
+        return completedGate;
+      }
+    }
+  }
+
+
+
+  async resetNextStages(stageId: number, runbookId: number) {
+    await this.dataSource.transaction(
+      async (manager) => { await Promise.all([
+        manager.query(`
+          UPDATE "tasks" SET "taskStatusId" = (
+            SELECT "statusId" FROM "task_status"
+            WHERE "statusName" = 'NOT_STARTED'
+          ) WHERE "runbookId" = $1 AND "stageId" > $2;
+          `, [runbookId, stageId]),
+
+        manager.query(`
+          UPDATE "gates" SET "gateStatus" = 'LOCKED'
+          WHERE "runbookId" = $1 AND "stageId" > $2;
+          `, [runbookId, stageId]),
+
+        manager.query(`
+          UPDATE "stages" SET "stageStatusId" = (
+            SELECT "statusId" FROM "stage_status"
+            WHERE "statusName" = 'DRAFT'
+          ) WHERE "runbookId" = $1 AND "stageId" > $2;
+          `, [runbookId, stageId]),
+      ]);
     });
-
-    void (async () => {
-      const stageId = gate.stageId;
-      const gates = await this.gateRepo.findBy({ stageId });
-
-      const allResponded = gates.every(g =>
-        g.gateStatus === GateStatus.APPROVED ||
-        g.gateStatus === GateStatus.REJECTED
-      );
-      if (!allResponded) return;
-
-      const stage = await this.stageRepo.findOneBy({ stageId });
-      if (!stage) {
-        throw new NotFoundException(`Stage ${stageId} not found`);
-      }
-
-      const completedStatus = await this.stageStatusRepo.findOneBy({ statusName: StageStatusEnum.COMPLETED });
-      if (!completedStatus) {
-        throw new NotFoundException('Stage Status = COMPLETED not found');
-      }
-
-      stage.stageStatus = completedStatus;
-      await this.stageRepo.save(stage);
-      await this.nextStage(stageId);
-      await this.checkExecutionEnd(gate.runbookId);
-    })().catch(console.error);
-
-    return completedGate;
   }
 
 
