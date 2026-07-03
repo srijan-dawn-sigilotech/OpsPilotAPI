@@ -8,5 +8,6 @@ export enum GateSimStatus {
   LOCKED = 'LOCKED',
   ACTIVE = 'ACTIVE',
   APPROVE = 'APPROVE',
-  REJECT = 'REJECT',
+  BLOCK = 'BLOCK',
+  // REJECT = 'REJECT',
 }

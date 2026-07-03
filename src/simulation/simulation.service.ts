@@ -385,7 +385,7 @@ export class SimulationService {
       const allResponded = gates.every(
         (g) =>
           g.simStatus === GateSimStatus.APPROVE ||
-          g.simStatus === GateSimStatus.REJECT,
+          g.simStatus === GateSimStatus.BLOCK,
       );
       if (!allResponded) return;
 
