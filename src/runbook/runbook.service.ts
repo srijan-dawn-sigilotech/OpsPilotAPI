@@ -220,19 +220,19 @@ export class RunbookService {
         JOIN task_status ts ON ts."statusId" = t."taskStatusId"
         WHERE t."runbookId" = r."runbookId"
           AND ts."statusName" = 'BLOCKED'
-      ) ELSE FALSE END`, 'blocked',
+      ) ELSE FALSE END`, 'taskBlocked',
     ).addSelect(`CASE
       WHEN rs."statusName" = 'ACTIVE' THEN EXISTS (
         SELECT 1 FROM gates g
         WHERE g."runbookId" = r."runbookId"
           AND g."gateStatus" = 'BLOCKED'
-      ) ELSE FALSE END`, 'blocked',
+      ) ELSE FALSE END`, 'gateBlocked',
     );
 
     const { entities, raw } = await qb.getRawAndEntities();
     return entities.map((runbook, i) => ({ ...runbook,
-      presentStatus: raw[i].blocked ? 'BLOCKED'
-        : raw[i].blocked ? 'BLOCKED' : 'OK'
+      presentStatus: raw[i].taskBlocked || raw[i].gateBlocked
+      ? 'BLOCKED' : 'OK'
     }));
   }
 
