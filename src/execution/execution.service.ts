@@ -435,6 +435,7 @@ export class ExecutionService {
 
     await this.resetNextStages(task.stageId, task.runbookId);
     await this.activateTask(taskId, userId);
+    return;
   }
 
 
@@ -616,6 +617,9 @@ export class ExecutionService {
         throw new BadRequestException('Gate Status cannot be set to LOCKED');
       }
       case GateStatus.ACTIVE: {
+        if (gate.gateStatus === GateStatus.LOCKED) {
+          throw new BadRequestException('Cannot Activate a LOCKED gate.')
+        }
         await this.resetNextStages(gate.stageId, gate.runbookId);
         return this.activateGate(gateId, userId);
       }
@@ -689,7 +693,7 @@ export class ExecutionService {
         manager.query(`
           UPDATE "tasks" SET "taskStatusId" = (
             SELECT "statusId" FROM "task_status"
-            WHERE "statusName" = 'NOT_STARTED'
+            WHERE "statusName" = 'NOT STARTED'
           ) WHERE "runbookId" = $1 AND "stageId" > $2;
           `, [runbookId, stageId]),
 
