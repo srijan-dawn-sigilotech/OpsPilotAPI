@@ -18,4 +18,4 @@ export default new DataSource({
     migrations: ['dist/migrations/**/*.js'],
     subscribers: ['dist/subscriber/**/*.js'],
     ssl: configService.get('ENVIRONMENT') !== 'development',
-}) 
+})
