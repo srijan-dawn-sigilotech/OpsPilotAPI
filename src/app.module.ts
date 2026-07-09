@@ -44,6 +44,7 @@ import { MessagesModule } from './messages/messages.module';
         entities: ['dist/**/*.entity.js'],
         migrations: ['dist/migrations/**/*.js'],
         subscribers: ['dist/subscriber/**/*.js'],
+        ssl: configService.get('ENVIRONMENT') !== 'development',
     })}),
 
     AuthModule,
