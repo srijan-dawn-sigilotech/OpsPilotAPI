@@ -71,7 +71,7 @@ export class PasswordService {
     const isMatch = await bcrypt.compare(
       oldPassword + process.env.PEPPER, user.password);
     if (!isMatch) {
-      throw new UnauthorizedException('Temporary password incorrect');
+      throw new UnauthorizedException('Incorrect Password');
     }
     if (newPassword !== retypePassword) {
       throw new BadRequestException('Passwords do not match');
@@ -86,6 +86,6 @@ export class PasswordService {
       operatorName: user.username,
       recipientEmail: user.email,
     });
-    return { message: 'Password reset successful' };
+    return { message: 'Password Reset Successful' };
   }
 }
