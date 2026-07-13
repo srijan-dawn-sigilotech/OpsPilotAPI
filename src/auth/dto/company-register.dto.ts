@@ -1,15 +1,22 @@
-import { IsEmail, IsString } from 'class-validator';
+import { IsEmail, IsNotEmpty, isNotEmpty, IsOptional, IsString, Matches, MinLength } from 'class-validator';
 
 export class CompanyRegisterDto {
-    @IsString()
-    companyName: string;
+  @IsString()
+  @IsNotEmpty()
+  companyName: string;
 
-    @IsEmail()
-    adminEmail: string;
+  @IsEmail()
+  @IsNotEmpty()
+  adminEmail: string;
 
-    @IsString()
-    adminPassword: string;
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*]).{8,}$/, {
+    message:'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+  })
+  adminPassword: string;
 
-    @IsString()
-    description: string;
+  @IsString()
+  @IsOptional()
+  description: string;
 }

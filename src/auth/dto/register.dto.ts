@@ -1,12 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsDefined, IsEmail, IsEnum, IsOptional, IsString, Matches, ValidateIf } from 'class-validator';
+import { IsDefined, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, Matches, ValidateIf } from 'class-validator';
 import { RoleEnum } from '@/enums/role.enum';
 
 export class RegisterDto {
   @IsEmail()
+  @IsNotEmpty()
+  @Matches(/^\S+$/, {
+    message: 'The field must not contain any spaces.',
+  })
   email: string;
 
   @IsString()
+  @IsNotEmpty()
   @IsOptional()
   password: string;
 
