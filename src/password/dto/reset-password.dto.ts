@@ -13,7 +13,7 @@ export class ResetPasswordDto {
     minNumbers: 1,
     minSymbols: 1,
   }, {
-    message: 'Password must be 8-15 characters and include at least 1 uppercase, 1 lowercase, 1 number, and 1 special character.'
+    message: 'Password must be 8-15 characters long and include at least 1 uppercase, lowercase, number, and special character.'
   })
   newPassword: string;
 
