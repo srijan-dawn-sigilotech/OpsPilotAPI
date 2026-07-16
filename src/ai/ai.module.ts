@@ -11,21 +11,16 @@ import { AiUsageService } from './ai-usage.service';
 
 
 @Module({
-  imports: [
-    ConfigModule, ActivityLogModule,
-    TypeOrmModule.forFeature([Runbook]),
-  ],
+  imports: [ConfigModule, ActivityLogModule,
+    TypeOrmModule.forFeature([Runbook])],
   controllers: [AiController],
-  providers: [
-    AiService, AiUsageService, RunbookGenerator, {
-      provide: 'AZURE_OPENAI_CLIENT',
-      inject: [ConfigService],
+  providers: [AiService, AiUsageService, RunbookGenerator, {
+      provide: 'AZURE_OPENAI_CLIENT', inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         return new OpenAI({
           apiKey: configService.getOrThrow('AZURE_OPENAI_API_KEY'),
           baseURL: configService.getOrThrow('AZURE_OPENAI_ENDPOINT'),
         });
-  }}],
-  exports: [AiService],
+  }}], exports: [AiService],
 })
 export class AiModule {}

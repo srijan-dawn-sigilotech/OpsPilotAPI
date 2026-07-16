@@ -25,8 +25,8 @@ export class AuthController {
   @Roles(RoleEnum.ADMIN)
   @Post('register')
   @ApiOperation({ summary: 'Register a new user (Admin Only)' })
-  register(@Body() registerDto: RegisterDto, @Req() req) {
-    return this.authService.register(registerDto, req.user.company.companyId);
+  register(@Body() registerDto: RegisterDto, @CurrentUser() userId: number) {
+    return this.authService.register(registerDto, userId);
   }
 
   @Post('login')

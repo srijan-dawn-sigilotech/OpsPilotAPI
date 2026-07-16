@@ -10,6 +10,9 @@ import { Role } from '@/roles/entities/role.entity';
 import { Company } from '@/company/entities/company.entity';
 import { PasswordModule } from '@/password/password.module';
 import { MailModule } from '@/mail/mail.module';
+
+
+
 @Module({
   imports: [PasswordModule, MailModule,
     TypeOrmModule.forFeature([User, Role, Company]),

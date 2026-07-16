@@ -99,10 +99,8 @@ export class AuthService {
 
 
 
-  async register(registerDto: RegisterDto, companyId: number) {
-    const existing = await this.userRepo.findOneBy({
-      email: registerDto.email,
-    });
+  async register(registerDto: RegisterDto, userId: number) {
+    const existing = await this.userRepo.findOneBy({ email: registerDto.email });
     if (existing) {
       throw new ConflictException('Email Already Exists');
     }
@@ -112,9 +110,10 @@ export class AuthService {
       throw new UnauthorizedException('Invalid role');
     }
 
-    const company = await this.companyRepo.findOneBy({ companyId });
+    const admin = await this.userRepo.findOneBy({ userId });
+    const company = await this.companyRepo.findOneBy({ companyId: admin?.company.companyId });
     if (!company) {
-      throw new NotFoundException(`Company with ID ${companyId} not found`);
+      throw new NotFoundException(`Company with ID ${admin?.company.companyId} not found`);
     }
 
     if ((registerDto.countryCode === undefined) !== (registerDto.phoneNumber === undefined)) {

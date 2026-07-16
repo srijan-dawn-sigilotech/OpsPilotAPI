@@ -1,9 +1,12 @@
-import { Body, Controller, Post } from '@nestjs/common';
-import { ApiOperation } from '@nestjs/swagger';
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { MessagesService } from './messages.service';
 import { SendTaskActivatedSmsDto } from './dto/send-task-activated-sms.dto';
 import { SendTempPasswordSmsDto } from './dto/send-temp-password-sms.dto';
+import { JwtAuthGuard } from '@/auth/jwt-auth.guard';
 
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('messages')
 export class MessagesController {
   constructor(private readonly messagesService: MessagesService) {}
