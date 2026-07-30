@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
@@ -9,6 +9,7 @@ import { Roles } from './roles.decorator';
 import { RoleEnum } from '@/enums/role.enum';
 import { CompanyRegisterDto } from './dto/company-register.dto';
 import { CurrentUser } from './current-user.decorator';
+import type { Request, Response } from 'express';
 
 @Controller('auth')
 export class AuthController {
@@ -32,8 +33,13 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: 'Login and get JWT token' })
-  login(@Body() loginDto: LoginDto) {
-    return this.authService.login(loginDto);
+  login(@Body() loginDto: LoginDto, @Res({ passthrough: true }) res: Response) {
+    return this.authService.login(loginDto, res);
+  }
+
+  @Post('refresh')
+  refresh(@Req() req: Request) {
+    return this.authService.refresh(req);
   }
 
   @ApiBearerAuth()

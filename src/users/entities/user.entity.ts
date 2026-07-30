@@ -37,6 +37,15 @@ export class User {
   @JoinColumn({ name: 'roleId' })
   role: Role;
 
+  @Column({ default: 0 })
+  unreadNotificationCount: number;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  refreshToken: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  refreshExpiresAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 
@@ -74,9 +83,6 @@ export class User {
 
   @OneToMany(() => NotificationRecipients, (recipient) => recipient.user)
   recipients: NotificationRecipients[];
-
-  @Column({ default: 0 })
-  unreadNotificationCount: number;
 
   @OneToMany(() => AiUsage, aiUsage => aiUsage.user)
   aiUsages: AiUsage[];

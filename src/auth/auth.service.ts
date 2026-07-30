@@ -11,11 +11,21 @@ import { Company } from '@/company/entities/company.entity';
 import { CompanyRegisterDto } from './dto/company-register.dto';
 import { PasswordService } from '@/password/password.service';
 import { MailService } from '@/mail/mail.service';
+import { ConfigService } from '@nestjs/config';
+import ms, { StringValue } from 'ms';
+import type { Request, Response } from 'express';
 
 
 
 @Injectable()
 export class AuthService {
+  private readonly pepper: string;
+  private readonly saltRounds: number;
+  private readonly isProduction: boolean;
+  private readonly jwtRefreshSecret: string;
+  private readonly jwtAccessExpiresIn: StringValue;
+  private readonly jwtRefreshExpiresIn: StringValue;
+
   constructor(
     @InjectRepository(User)
     private userRepo: Repository<User>,
@@ -26,9 +36,18 @@ export class AuthService {
 
     private passwordService: PasswordService,
     private jwtService: JwtService,
+    private readonly configService: ConfigService,
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
-  ) {}
+
+  ) {
+      this.pepper = this.configService.getOrThrow('PEPPER');
+      this.saltRounds = Number(this.configService.getOrThrow('SALT_ROUNDS'));
+      this.isProduction = this.configService.getOrThrow('ENVIRONMENT') !== 'development';
+      this.jwtRefreshSecret = this.configService.getOrThrow('JWT_REFRESH_SECRET');
+      this.jwtAccessExpiresIn = this.configService.getOrThrow('JWT_EXPIRES_IN');
+      this.jwtRefreshExpiresIn = this.configService.getOrThrow('JWT_REFRESH_EXPIRES_IN');
+  }
 
 
 
@@ -51,8 +70,7 @@ export class AuthService {
       roleName: 'ADMIN',
     });
     const hashedPassword = await bcrypt.hash(
-      companyRegisterDto.adminPassword + process.env.PEPPER,
-      Number(process.env.SALT_ROUNDS),
+      companyRegisterDto.adminPassword + this.pepper, this.saltRounds,
     );
 
     const result = await this.dataSource.transaction(
@@ -116,10 +134,8 @@ export class AuthService {
       throw new NotFoundException(`Company with ID ${admin?.company.companyId} not found`);
     }
 
-    if ((registerDto.countryCode === undefined) !== (registerDto.phoneNumber === undefined)) {
-      throw new BadRequestException(
-        'Country Code and Phone Number must be Provided Together',
-      );
+    if ((registerDto.countryCode != null) !== (registerDto.phoneNumber != null)) {
+      throw new BadRequestException('Country Code and Phone Number must be Provided Together');
     }
 
     const user = await this.userRepo.save(
@@ -147,55 +163,103 @@ export class AuthService {
 
 
 
-  async login(loginDto: LoginDto) {
+  async login(loginDto: LoginDto, res: Response) {
     const user = await this.userRepo.findOneBy({ email: loginDto.email });
     if (!user) {
       throw new UnauthorizedException('Invalid Email / Password');
     }
 
     const isMatch = await bcrypt.compare(
-      loginDto.password + process.env.PEPPER,
+      loginDto.password + this.pepper,
       user.password,
     );
     if (!isMatch) {
       throw new UnauthorizedException('Invalid Email / Password');
     }
 
-    const company = {
-      companyId: user.company.companyId,
-      companyName: user.company.companyName,
-      adminEmail: user.company.adminEmail,
-      description: user.company.description,
-    };
-
-    const payload = {
+    const accessToken = this.jwtService.sign({
       userId: user.userId,
-      email: user.email,
-      username: user.username,
       role: user.role.roleName,
-      phoneNumber: user.phoneNumber,
-      createdAt: user.createdAt,
-      company,
-    };
-
-    const token = this.jwtService.sign(payload);
-    const decoded = this.jwtService.decode(token);
-    const expiresAt = new Date(decoded.exp * 1000);
+      companyId: user.company.companyId,
+    });
 
     if (user.isTempPass === true) {
       return {
         message: 'Temporary Password Used. Reset Password Required.',
         resetRequired: true,
         userId: user.userId,
-        access_token: token,
+        access_token: accessToken,
       };
     }
 
+    const refreshToken = this.jwtService.sign(
+      { userId: user.userId }, {
+        secret: this.jwtRefreshSecret,
+        expiresIn: this.jwtRefreshExpiresIn,
+    });
+
+    await this.userRepo.update(user.userId, {
+      refreshToken: await bcrypt.hash(refreshToken, this.saltRounds),
+      refreshExpiresAt: new Date(Date.now() + Number(ms(this.jwtRefreshExpiresIn))),
+    });
+
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true, sameSite: 'strict',
+      secure: this.isProduction,
+      maxAge: Number(ms(this.jwtRefreshExpiresIn)),
+    });
+
     return {
       message: 'Login Successful',
-      access_token: token,
-      expiresAt,
+      access_token: accessToken,
+      expiresAt: new Date(Date.now() +
+        Number(ms(this.jwtAccessExpiresIn))),
     };
+  }
+
+
+
+  async refresh(req: Request) {
+    const refreshToken = req.cookies.refreshToken;
+    if (!refreshToken) {
+      throw new UnauthorizedException('Unauthorized User');
+    }
+
+    const { userId } = this.jwtService.verify(
+      refreshToken, { secret: this.jwtRefreshSecret }
+    );
+    const user = await this.userRepo.findOneBy({ userId });
+
+    if (!user || !user.refreshToken || !user.refreshExpiresAt
+      || user.refreshExpiresAt < new Date() ||
+      !(await bcrypt.compare(refreshToken, user.refreshToken))) {
+        throw new UnauthorizedException('Unauthorized User');
+    }
+
+    return {
+      access_token: this.jwtService.sign({
+        userId, role: user.role.roleName,
+        companyId: user.company.companyId,
+      }), expiresAt: new Date(Date.now() +
+        Number(ms(this.jwtAccessExpiresIn))),
+    }
+  }
+
+
+
+  async logout(userId: number, res: Response) {
+    await this.userRepo.update(userId, {
+      refreshToken: null,
+      refreshExpiresAt: null,
+    });
+
+    res.clearCookie('refreshToken', {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: this.isProduction,
+    });
+
+    return { message: 'Logout Successful' };
   }
 
 

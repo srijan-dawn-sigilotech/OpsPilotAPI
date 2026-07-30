@@ -4,14 +4,13 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe } from '@nestjs/common';
 import * as bodyParser from 'body-parser';
+import cookieParser from 'cookie-parser';
 
-const SWAGGER_ENVS = ['local', 'dev', 'staging','prod','production'];
-
+const SWAGGER_ENVS = ['local', 'dev', 'staging', 'prod', 'production'];
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: process.env.NODE_ENV != 'production' ? [ 'verbose' ] : ['error', 'warn']
   });
-
   const configService = app.get<ConfigService>(ConfigService);
 
   app.setGlobalPrefix('api');
@@ -40,7 +39,10 @@ async function bootstrap() {
       }});
   }
 
+  app.use(cookieParser());
   app.enableCors({
+    origin: process.env.APP_URL,
+    credentials: true,
     exposedHeaders: ['content-disposition']
   });
 
